@@ -1,0 +1,27 @@
+[bans]
+multiple-versions = "deny"
+# Allow only the older parallel versions in the initial FFF dependency graph.
+skip = [
+    { name = "getrandom", version = "=0.2.17" },
+
+    { name = "syn", version = "=2.0.119" },
+    { name = "thiserror", version = "=1.0.69" },
+    { name = "thiserror-impl", version = "=1.0.69" },
+    { name = "windows-link", version = "=0.2.1" },
+    { name = "windows-sys", version = "=0.48.0" },
+    { name = "windows-sys", version = "=0.60.2" },
+    { name = "windows-sys", version = "=0.61.2" },
+    { name = "windows-targets", version = "=0.48.5" },
+    { name = "windows_aarch64_gnullvm", version = "=0.48.5" },
+    { name = "windows_aarch64_msvc", version = "=0.48.5" },
+    { name = "windows_i686_gnu", version = "=0.48.5" },
+    { name = "windows_i686_msvc", version = "=0.48.5" },
+    { name = "windows_x86_64_gnu", version = "=0.48.5" },
+    { name = "windows_x86_64_gnullvm", version = "=0.48.5" },
+    { name = "windows_x86_64_msvc", version = "=0.48.5" },
+    { name = "winnow", version = "=0.7.15" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

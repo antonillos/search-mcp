@@ -1,0 +1,334 @@
+{
+  "logical_parallelism": 6,
+  "platform": "macos-aarch64",
+  "projects": [
+    {
+      "actual_mcp_tokens_public_class": {
+        "encoding": "o200k_base",
+        "limit": 100,
+        "modes": {
+          "files": {
+            "compact_tokens": 2280,
+            "result_rows": 100,
+            "truncated": true,
+            "verbose_tokens": 2988
+          },
+          "matches": {
+            "compact_tokens": 4101,
+            "result_rows": 100,
+            "truncated": true,
+            "verbose_tokens": 5408
+          }
+        },
+        "tool": "grep"
+      },
+      "corpus": {
+        "java_bytes": 27001397,
+        "java_files": 3753
+      },
+      "exact_path_line_parity": true,
+      "fff": {
+        "cold_index_ms": {
+          "p50": 86.9945,
+          "p95": 498.160291
+        },
+        "cpu_system_ms": {
+          "p50": 366.868,
+          "p95": 390.017
+        },
+        "cpu_total_ms": {
+          "p50": 460.156,
+          "p95": 477.326
+        },
+        "cpu_user_ms": {
+          "p50": 91.146,
+          "p95": 93.886
+        },
+        "peak_rss_bytes": {
+          "p50": 31637504,
+          "p95": 31752192
+        },
+        "per_query_ms": {
+          "@Test": {
+            "p50": 12.65075,
+            "p95": 12.984917
+          },
+          "BenchmarkMissing_2369f": {
+            "p50": 0.016667,
+            "p95": 0.020292
+          },
+          "XSSFWorkbookFactory": {
+            "p50": 0.233625,
+            "p95": 0.287125
+          },
+          "package ": {
+            "p50": 36.222667,
+            "p95": 37.597875
+          },
+          "public class": {
+            "p50": 14.66025,
+            "p95": 15.576625
+          }
+        },
+        "warm_query_ms": {
+          "p50": 12.65075,
+          "p95": 37.340417
+        }
+      },
+      "hits": {
+        "@Test": 5733,
+        "BenchmarkMissing_2369f": 0,
+        "XSSFWorkbookFactory": 14,
+        "package ": 4232,
+        "public class": 1169
+      },
+      "order": [
+        [
+          "fff",
+          "ripgrep"
+        ],
+        [
+          "ripgrep",
+          "fff"
+        ],
+        [
+          "fff",
+          "ripgrep"
+        ],
+        [
+          "ripgrep",
+          "fff"
+        ],
+        [
+          "fff",
+          "ripgrep"
+        ],
+        [
+          "ripgrep",
+          "fff"
+        ],
+        [
+          "fff",
+          "ripgrep"
+        ]
+      ],
+      "ripgrep": {
+        "cold_index_ms": null,
+        "cpu_system_ms": {
+          "p50": 1070.1509999999998,
+          "p95": 1104.265
+        },
+        "cpu_total_ms": {
+          "p50": 1137.1819999999998,
+          "p95": 1173.4920000000002
+        },
+        "cpu_user_ms": {
+          "p50": 68.525,
+          "p95": 69.227
+        },
+        "peak_rss_bytes": {
+          "p50": 9797632,
+          "p95": 9977856
+        },
+        "per_query_ms": {
+          "@Test": {
+            "p50": 51.216792,
+            "p95": 51.524874999999994
+          },
+          "BenchmarkMissing_2369f": {
+            "p50": 50.421375,
+            "p95": 52.010833
+          },
+          "XSSFWorkbookFactory": {
+            "p50": 50.909875,
+            "p95": 67.060959
+          },
+          "package ": {
+            "p50": 50.79174999999999,
+            "p95": 51.80675
+          },
+          "public class": {
+            "p50": 51.029292,
+            "p95": 52.389334000000005
+          }
+        },
+        "warm_query_ms": {
+          "p50": 50.825583,
+          "p95": 52.389334000000005
+        }
+      },
+      "source": "apache-poi-src-5.5.0-20251106",
+      "trials": 7
+    },
+    {
+      "actual_mcp_tokens_public_class": {
+        "encoding": "o200k_base",
+        "limit": 100,
+        "modes": {
+          "files": {
+            "compact_tokens": 2378,
+            "result_rows": 100,
+            "truncated": true,
+            "verbose_tokens": 3086
+          },
+          "matches": {
+            "compact_tokens": 4061,
+            "result_rows": 100,
+            "truncated": true,
+            "verbose_tokens": 5369
+          }
+        },
+        "tool": "grep"
+      },
+      "corpus": {
+        "java_bytes": 46937522,
+        "java_files": 5682
+      },
+      "exact_path_line_parity": true,
+      "fff": {
+        "cold_index_ms": {
+          "p50": 137.9495,
+          "p95": 363.244334
+        },
+        "cpu_system_ms": {
+          "p50": 637.12,
+          "p95": 686.653
+        },
+        "cpu_total_ms": {
+          "p50": 787.288,
+          "p95": 845.2660000000001
+        },
+        "cpu_user_ms": {
+          "p50": 149.88500000000002,
+          "p95": 158.613
+        },
+        "peak_rss_bytes": {
+          "p50": 54247424,
+          "p95": 54853632
+        },
+        "per_query_ms": {
+          "@Test": {
+            "p50": 4.273833000000001,
+            "p95": 7.772417
+          },
+          "BenchmarkMissing_2369f": {
+            "p50": 0.020542,
+            "p95": 0.033417
+          },
+          "TestByteBlockPool": {
+            "p50": 0.354708,
+            "p95": 0.592208
+          },
+          "package ": {
+            "p50": 58.20525,
+            "p95": 71.094416
+          },
+          "public class": {
+            "p50": 52.850625,
+            "p95": 108.753625
+          }
+        },
+        "warm_query_ms": {
+          "p50": 4.273833000000001,
+          "p95": 71.094416
+        }
+      },
+      "hits": {
+        "@Test": 1487,
+        "BenchmarkMissing_2369f": 0,
+        "TestByteBlockPool": 1,
+        "package ": 5769,
+        "public class": 3309
+      },
+      "order": [
+        [
+          "fff",
+          "ripgrep"
+        ],
+        [
+          "ripgrep",
+          "fff"
+        ],
+        [
+          "fff",
+          "ripgrep"
+        ],
+        [
+          "ripgrep",
+          "fff"
+        ],
+        [
+          "fff",
+          "ripgrep"
+        ],
+        [
+          "ripgrep",
+          "fff"
+        ],
+        [
+          "fff",
+          "ripgrep"
+        ]
+      ],
+      "ripgrep": {
+        "cold_index_ms": null,
+        "cpu_system_ms": {
+          "p50": 1718.111,
+          "p95": 1731.366
+        },
+        "cpu_total_ms": {
+          "p50": 1831.473,
+          "p95": 1847.621
+        },
+        "cpu_user_ms": {
+          "p50": 114.282,
+          "p95": 116.255
+        },
+        "peak_rss_bytes": {
+          "p50": 10059776,
+          "p95": 10567680
+        },
+        "per_query_ms": {
+          "@Test": {
+            "p50": 80.554666,
+            "p95": 82.778
+          },
+          "BenchmarkMissing_2369f": {
+            "p50": 80.818083,
+            "p95": 82.156666
+          },
+          "TestByteBlockPool": {
+            "p50": 81.19999999999999,
+            "p95": 88.544458
+          },
+          "package ": {
+            "p50": 80.974542,
+            "p95": 82.683459
+          },
+          "public class": {
+            "p50": 80.92725,
+            "p95": 81.938917
+          }
+        },
+        "warm_query_ms": {
+          "p50": 80.832333,
+          "p95": 83.621292
+        }
+      },
+      "source": "lucene-9.12.1",
+      "trials": 7
+    }
+  ],
+  "ripgrep_threads": 4,
+  "live_fff_comparison": {
+    "encoding": "o200k_base",
+    "exact_path_line_parity": true,
+    "fff_ellipsized_rows": 2,
+    "fff_text_tokens": 148,
+    "include": "skills/antdev/references/routing.md",
+    "limit": 20,
+    "literal": "route_correct_terminal",
+    "matching_rows": 2,
+    "search_mcp_text_tokens": 227
+  }
+}

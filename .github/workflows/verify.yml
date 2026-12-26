@@ -1,0 +1,44 @@
+name: Verify
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: cargo install cargo-audit --version 0.22.2 --locked
+      - run: cargo install cargo-deny --version 0.19.9 --locked
+      - name: Check locked dependency versions and sources
+        run: cargo deny --locked check bans sources
+      - name: Check RustSec advisories and warnings
+        run: |
+          # Scope each temporary FFF exception to its reviewed lockfile version.
+          exceptions=()
+          packages=$(cargo metadata --locked --format-version 1)
+          versions() {
+            jq -r --arg name "$1" '.packages[] | select(.name == $name) | .version' <<< "$packages"
+          }
+          if [[ $(versions git2) == 0.21.0 ]]; then
+            exceptions+=(--ignore RUSTSEC-2026-0706)
+          fi
+          if [[ $(versions bincode) == 1.3.3 ]]; then
+            exceptions+=(--ignore RUSTSEC-2025-0141)
+          fi
+          cargo audit --deny warnings "${exceptions[@]}"
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: rustup component add rustfmt clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked --all-targets

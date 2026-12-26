@@ -1,0 +1,669 @@
+{
+  "repository": "git-mcp",
+  "repository_head": "7123fd26e255533cdcccd999e508f1c6aa230cf7",
+  "head_source": "git-mcp repo_inspect; benchmark clones HEAD",
+  "command": "cargo run --locked --release --example compare -- <arguments>",
+  "environment": {
+    "cargo": "cargo 1.98.0 (797e8a9bc 2026-08-05)",
+    "rustc": "rustc 1.98.0 (88d9e12ae 2026-08-18)"
+  },
+  "initial_runs_label": "SDK defaults before explicit watcher readiness",
+  "initial_runs": [
+    {
+      "arguments": [
+        "git-mcp",
+        "100",
+        "12"
+      ],
+      "result": {
+        "cold_index_concurrent_ms": 12.929375,
+        "corpus_files_per_worktree": 100,
+        "parity": true,
+        "per_needle_p50_ms": {
+          "pub fn ": {
+            "fff_p50": 1.883,
+            "ripgrep_p50": 4.029666000000001
+          },
+          "search_mcp_common_7a329": {
+            "fff_p50": 1.888417,
+            "ripgrep_p50": 4.1067919999999996
+          },
+          "search_mcp_marker_0_7a329": {
+            "fff_p50": 1.8412089999999999,
+            "ripgrep_p50": 4.009417
+          },
+          "search_mcp_marker_1_7a329": {
+            "fff_p50": 1.878041,
+            "ripgrep_p50": 4.069583
+          },
+          "search_mcp_missing_7a329": {
+            "fff_p50": 1.841,
+            "ripgrep_p50": 4.081042
+          },
+          "search_mcp_rare_7a329": {
+            "fff_p50": 1.826584,
+            "ripgrep_p50": 4.166834000000001
+          }
+        },
+        "queries_per_trial": 6,
+        "ripgrep_workers_per_worktree": 4,
+        "trials": 12,
+        "warm_concurrent_ms": {
+          "fff": {
+            "p50": 1.860333,
+            "p95": 2.4161669999999997
+          },
+          "ripgrep_crates": {
+            "p50": 4.085875,
+            "p95": 5.284458
+          }
+        },
+        "worktrees": 2
+      }
+    },
+    {
+      "arguments": [
+        "git-mcp",
+        "100",
+        "12"
+      ],
+      "result": {
+        "cold_index_concurrent_ms": 11.290292,
+        "corpus_files_per_worktree": 100,
+        "parity": true,
+        "per_needle_p50_ms": {
+          "pub fn ": {
+            "fff_p50": 3.562542,
+            "ripgrep_p50": 5.2455
+          },
+          "search_mcp_common_7a329": {
+            "fff_p50": 3.8938330000000003,
+            "ripgrep_p50": 5.451625
+          },
+          "search_mcp_marker_0_7a329": {
+            "fff_p50": 3.691042,
+            "ripgrep_p50": 5.264416
+          },
+          "search_mcp_marker_1_7a329": {
+            "fff_p50": 3.7915,
+            "ripgrep_p50": 5.219208
+          },
+          "search_mcp_missing_7a329": {
+            "fff_p50": 3.846333,
+            "ripgrep_p50": 5.230584
+          },
+          "search_mcp_rare_7a329": {
+            "fff_p50": 3.9116669999999996,
+            "ripgrep_p50": 5.245875
+          }
+        },
+        "queries_per_trial": 6,
+        "ripgrep_workers_per_worktree": 4,
+        "trials": 12,
+        "warm_concurrent_ms": {
+          "fff": {
+            "p50": 3.8144590000000003,
+            "p95": 4.188042
+          },
+          "ripgrep_crates": {
+            "p50": 5.265,
+            "p95": 6.337292
+          }
+        },
+        "worktrees": 2
+      }
+    },
+    {
+      "arguments": [
+        "git-mcp",
+        "100",
+        "12"
+      ],
+      "result": {
+        "cold_index_concurrent_ms": 11.234333000000001,
+        "corpus_files_per_worktree": 100,
+        "parity": true,
+        "per_needle_p50_ms": {
+          "pub fn ": {
+            "fff_p50": 1.884667,
+            "ripgrep_p50": 4.063791
+          },
+          "search_mcp_common_7a329": {
+            "fff_p50": 1.792042,
+            "ripgrep_p50": 4.1844589999999995
+          },
+          "search_mcp_marker_0_7a329": {
+            "fff_p50": 1.9168340000000001,
+            "ripgrep_p50": 4.128583
+          },
+          "search_mcp_marker_1_7a329": {
+            "fff_p50": 1.883208,
+            "ripgrep_p50": 4.144834
+          },
+          "search_mcp_missing_7a329": {
+            "fff_p50": 1.855125,
+            "ripgrep_p50": 4.138375
+          },
+          "search_mcp_rare_7a329": {
+            "fff_p50": 1.8608330000000002,
+            "ripgrep_p50": 4.102375
+          }
+        },
+        "queries_per_trial": 6,
+        "ripgrep_workers_per_worktree": 4,
+        "trials": 12,
+        "warm_concurrent_ms": {
+          "fff": {
+            "p50": 1.879334,
+            "p95": 3.344458
+          },
+          "ripgrep_crates": {
+            "p50": 4.144834,
+            "p95": 5.5982080000000005
+          }
+        },
+        "worktrees": 2
+      }
+    },
+    {
+      "arguments": [
+        "git-mcp",
+        "2000",
+        "12"
+      ],
+      "result": {
+        "cold_index_concurrent_ms": 12.877958,
+        "corpus_files_per_worktree": 2000,
+        "parity": true,
+        "per_needle_p50_ms": {
+          "pub fn ": {
+            "fff_p50": 32.354,
+            "ripgrep_p50": 39.156584
+          },
+          "search_mcp_common_7a329": {
+            "fff_p50": 34.770084,
+            "ripgrep_p50": 39.304333
+          },
+          "search_mcp_marker_0_7a329": {
+            "fff_p50": 32.591417,
+            "ripgrep_p50": 39.505875
+          },
+          "search_mcp_marker_1_7a329": {
+            "fff_p50": 32.687917,
+            "ripgrep_p50": 39.612458000000004
+          },
+          "search_mcp_missing_7a329": {
+            "fff_p50": 33.183291,
+            "ripgrep_p50": 39.903708
+          },
+          "search_mcp_rare_7a329": {
+            "fff_p50": 32.721875,
+            "ripgrep_p50": 39.539291
+          }
+        },
+        "queries_per_trial": 6,
+        "ripgrep_workers_per_worktree": 4,
+        "trials": 12,
+        "warm_concurrent_ms": {
+          "fff": {
+            "p50": 32.906208,
+            "p95": 37.7925
+          },
+          "ripgrep_crates": {
+            "p50": 39.510875,
+            "p95": 40.925208
+          }
+        },
+        "worktrees": 2
+      }
+    },
+    {
+      "arguments": [
+        "git-mcp",
+        "2000",
+        "12"
+      ],
+      "result": {
+        "cold_index_concurrent_ms": 12.986584,
+        "corpus_files_per_worktree": 2000,
+        "parity": true,
+        "per_needle_p50_ms": {
+          "pub fn ": {
+            "fff_p50": 33.943791000000004,
+            "ripgrep_p50": 39.72925
+          },
+          "search_mcp_common_7a329": {
+            "fff_p50": 36.930667,
+            "ripgrep_p50": 39.410417
+          },
+          "search_mcp_marker_0_7a329": {
+            "fff_p50": 33.545917,
+            "ripgrep_p50": 40.028708
+          },
+          "search_mcp_marker_1_7a329": {
+            "fff_p50": 34.47325,
+            "ripgrep_p50": 39.911083
+          },
+          "search_mcp_missing_7a329": {
+            "fff_p50": 33.983791,
+            "ripgrep_p50": 39.711292
+          },
+          "search_mcp_rare_7a329": {
+            "fff_p50": 33.673792,
+            "ripgrep_p50": 39.768249999999995
+          }
+        },
+        "queries_per_trial": 6,
+        "ripgrep_workers_per_worktree": 4,
+        "trials": 12,
+        "warm_concurrent_ms": {
+          "fff": {
+            "p50": 34.418917,
+            "p95": 46.512499999999996
+          },
+          "ripgrep_crates": {
+            "p50": 39.849250000000005,
+            "p95": 41.909957999999996
+          }
+        },
+        "worktrees": 2
+      }
+    },
+    {
+      "arguments": [
+        "git-mcp",
+        "2000",
+        "12"
+      ],
+      "result": {
+        "cold_index_concurrent_ms": 12.979833,
+        "corpus_files_per_worktree": 2000,
+        "parity": true,
+        "per_needle_p50_ms": {
+          "pub fn ": {
+            "fff_p50": 33.564833,
+            "ripgrep_p50": 39.079125
+          },
+          "search_mcp_common_7a329": {
+            "fff_p50": 35.886208,
+            "ripgrep_p50": 38.6175
+          },
+          "search_mcp_marker_0_7a329": {
+            "fff_p50": 33.428209,
+            "ripgrep_p50": 38.896541
+          },
+          "search_mcp_marker_1_7a329": {
+            "fff_p50": 33.376458,
+            "ripgrep_p50": 38.867833
+          },
+          "search_mcp_missing_7a329": {
+            "fff_p50": 33.214542,
+            "ripgrep_p50": 38.718833000000004
+          },
+          "search_mcp_rare_7a329": {
+            "fff_p50": 33.348083,
+            "ripgrep_p50": 38.70675
+          }
+        },
+        "queries_per_trial": 6,
+        "ripgrep_workers_per_worktree": 4,
+        "trials": 12,
+        "warm_concurrent_ms": {
+          "fff": {
+            "p50": 33.621832999999995,
+            "p95": 37.8245
+          },
+          "ripgrep_crates": {
+            "p50": 38.904374999999995,
+            "p95": 40.249
+          }
+        },
+        "worktrees": 2
+      }
+    }
+  ],
+  "runs": [
+    {
+      "arguments": [
+        "git-mcp",
+        "100",
+        "12"
+      ],
+      "execution_id": "3a7adffe-f6d4-4ca6-8c4a-c454d86454f4",
+      "result": {
+        "cold_index_concurrent_ms": 23.834375,
+        "corpus_files_per_worktree": 100,
+        "parity": true,
+        "per_needle_p50_ms": {
+          "pub fn ": {
+            "fff_p50": 0.295375,
+            "ripgrep_p50": 4.033458
+          },
+          "search_mcp_common_7a329": {
+            "fff_p50": 1.337417,
+            "ripgrep_p50": 4.048416
+          },
+          "search_mcp_marker_0_7a329": {
+            "fff_p50": 0.069416,
+            "ripgrep_p50": 3.9278330000000006
+          },
+          "search_mcp_marker_1_7a329": {
+            "fff_p50": 0.081709,
+            "ripgrep_p50": 4.0465
+          },
+          "search_mcp_missing_7a329": {
+            "fff_p50": 0.052542,
+            "ripgrep_p50": 3.927458
+          },
+          "search_mcp_rare_7a329": {
+            "fff_p50": 0.1035,
+            "ripgrep_p50": 3.9275830000000003
+          }
+        },
+        "queries_per_trial": 6,
+        "real_query_hits_per_worktree": [
+          38,
+          38
+        ],
+        "ripgrep_workers_per_worktree": 4,
+        "trials": 12,
+        "warm_concurrent_ms": {
+          "fff": {
+            "p50": 0.09129200000000001,
+            "p95": 1.38375
+          },
+          "ripgrep_crates": {
+            "p50": 3.996042,
+            "p95": 5.232667
+          }
+        },
+        "worktrees": 2
+      }
+    },
+    {
+      "arguments": [
+        "git-mcp",
+        "100",
+        "12"
+      ],
+      "execution_id": "a0a4e8f2-ff49-4784-9c97-9e52e3c5b3a7",
+      "result": {
+        "cold_index_concurrent_ms": 23.656708,
+        "corpus_files_per_worktree": 100,
+        "parity": true,
+        "per_needle_p50_ms": {
+          "pub fn ": {
+            "fff_p50": 0.31,
+            "ripgrep_p50": 4.130084
+          },
+          "search_mcp_common_7a329": {
+            "fff_p50": 1.38675,
+            "ripgrep_p50": 4.252042
+          },
+          "search_mcp_marker_0_7a329": {
+            "fff_p50": 0.089334,
+            "ripgrep_p50": 4.04975
+          },
+          "search_mcp_marker_1_7a329": {
+            "fff_p50": 0.08325,
+            "ripgrep_p50": 4.080542
+          },
+          "search_mcp_missing_7a329": {
+            "fff_p50": 0.062,
+            "ripgrep_p50": 4.077583
+          },
+          "search_mcp_rare_7a329": {
+            "fff_p50": 0.100333,
+            "ripgrep_p50": 4.1447080000000005
+          }
+        },
+        "queries_per_trial": 6,
+        "real_query_hits_per_worktree": [
+          38,
+          38
+        ],
+        "ripgrep_workers_per_worktree": 4,
+        "trials": 12,
+        "warm_concurrent_ms": {
+          "fff": {
+            "p50": 0.10579200000000001,
+            "p95": 1.4068749999999999
+          },
+          "ripgrep_crates": {
+            "p50": 4.1344579999999995,
+            "p95": 5.312125
+          }
+        },
+        "worktrees": 2
+      }
+    },
+    {
+      "arguments": [
+        "git-mcp",
+        "100",
+        "12"
+      ],
+      "execution_id": "8cf130c9-1e1b-4d7a-8b49-b4fe951b6891",
+      "result": {
+        "cold_index_concurrent_ms": 23.232292,
+        "corpus_files_per_worktree": 100,
+        "parity": true,
+        "per_needle_p50_ms": {
+          "pub fn ": {
+            "fff_p50": 0.32162500000000005,
+            "ripgrep_p50": 4.264417000000001
+          },
+          "search_mcp_common_7a329": {
+            "fff_p50": 1.279041,
+            "ripgrep_p50": 4.029375
+          },
+          "search_mcp_marker_0_7a329": {
+            "fff_p50": 0.08158399999999999,
+            "ripgrep_p50": 3.962
+          },
+          "search_mcp_marker_1_7a329": {
+            "fff_p50": 0.080708,
+            "ripgrep_p50": 3.937917
+          },
+          "search_mcp_missing_7a329": {
+            "fff_p50": 0.062792,
+            "ripgrep_p50": 3.9280829999999995
+          },
+          "search_mcp_rare_7a329": {
+            "fff_p50": 0.107042,
+            "ripgrep_p50": 3.9305420000000004
+          }
+        },
+        "queries_per_trial": 6,
+        "real_query_hits_per_worktree": [
+          38,
+          38
+        ],
+        "ripgrep_workers_per_worktree": 4,
+        "trials": 12,
+        "warm_concurrent_ms": {
+          "fff": {
+            "p50": 0.10366600000000001,
+            "p95": 1.345333
+          },
+          "ripgrep_crates": {
+            "p50": 3.9893330000000002,
+            "p95": 5.319583
+          }
+        },
+        "worktrees": 2
+      }
+    },
+    {
+      "arguments": [
+        "git-mcp",
+        "2000",
+        "12"
+      ],
+      "execution_id": "319e8d34-ae53-4216-b3c8-e314f47a3db9",
+      "result": {
+        "cold_index_concurrent_ms": 61.005667,
+        "corpus_files_per_worktree": 2000,
+        "parity": true,
+        "per_needle_p50_ms": {
+          "pub fn ": {
+            "fff_p50": 0.416708,
+            "ripgrep_p50": 36.184
+          },
+          "search_mcp_common_7a329": {
+            "fff_p50": 28.29075,
+            "ripgrep_p50": 37.065542
+          },
+          "search_mcp_marker_0_7a329": {
+            "fff_p50": 0.130708,
+            "ripgrep_p50": 36.1815
+          },
+          "search_mcp_marker_1_7a329": {
+            "fff_p50": 0.110416,
+            "ripgrep_p50": 35.903709
+          },
+          "search_mcp_missing_7a329": {
+            "fff_p50": 0.237333,
+            "ripgrep_p50": 36.108624999999996
+          },
+          "search_mcp_rare_7a329": {
+            "fff_p50": 0.377,
+            "ripgrep_p50": 36.41175
+          }
+        },
+        "queries_per_trial": 6,
+        "real_query_hits_per_worktree": [
+          38,
+          38
+        ],
+        "ripgrep_workers_per_worktree": 4,
+        "trials": 12,
+        "warm_concurrent_ms": {
+          "fff": {
+            "p50": 0.322375,
+            "p95": 29.853166
+          },
+          "ripgrep_crates": {
+            "p50": 36.321833,
+            "p95": 37.985333000000004
+          }
+        },
+        "worktrees": 2
+      }
+    },
+    {
+      "arguments": [
+        "git-mcp",
+        "2000",
+        "12"
+      ],
+      "execution_id": "e67db711-9fac-4c9e-b863-dfd20357eb6e",
+      "result": {
+        "cold_index_concurrent_ms": 60.650957999999996,
+        "corpus_files_per_worktree": 2000,
+        "parity": true,
+        "per_needle_p50_ms": {
+          "pub fn ": {
+            "fff_p50": 0.407458,
+            "ripgrep_p50": 36.862708
+          },
+          "search_mcp_common_7a329": {
+            "fff_p50": 31.359666,
+            "ripgrep_p50": 36.758167
+          },
+          "search_mcp_marker_0_7a329": {
+            "fff_p50": 0.13741599999999998,
+            "ripgrep_p50": 36.795750000000005
+          },
+          "search_mcp_marker_1_7a329": {
+            "fff_p50": 0.10612500000000001,
+            "ripgrep_p50": 37.001375
+          },
+          "search_mcp_missing_7a329": {
+            "fff_p50": 0.226375,
+            "ripgrep_p50": 36.699875
+          },
+          "search_mcp_rare_7a329": {
+            "fff_p50": 0.360083,
+            "ripgrep_p50": 37.119583999999996
+          }
+        },
+        "queries_per_trial": 6,
+        "real_query_hits_per_worktree": [
+          38,
+          38
+        ],
+        "ripgrep_workers_per_worktree": 4,
+        "trials": 12,
+        "warm_concurrent_ms": {
+          "fff": {
+            "p50": 0.319791,
+            "p95": 32.289125
+          },
+          "ripgrep_crates": {
+            "p50": 37.011250000000004,
+            "p95": 38.849208000000004
+          }
+        },
+        "worktrees": 2
+      }
+    },
+    {
+      "arguments": [
+        "git-mcp",
+        "2000",
+        "12"
+      ],
+      "execution_id": "1a60e068-66b1-418d-af27-cfaca1752fdc",
+      "result": {
+        "cold_index_concurrent_ms": 61.703583,
+        "corpus_files_per_worktree": 2000,
+        "parity": true,
+        "per_needle_p50_ms": {
+          "pub fn ": {
+            "fff_p50": 0.43545900000000004,
+            "ripgrep_p50": 36.71875
+          },
+          "search_mcp_common_7a329": {
+            "fff_p50": 32.042750000000005,
+            "ripgrep_p50": 37.779875
+          },
+          "search_mcp_marker_0_7a329": {
+            "fff_p50": 0.149083,
+            "ripgrep_p50": 36.603167
+          },
+          "search_mcp_marker_1_7a329": {
+            "fff_p50": 0.09691699999999999,
+            "ripgrep_p50": 36.768958999999995
+          },
+          "search_mcp_missing_7a329": {
+            "fff_p50": 0.24937499999999999,
+            "ripgrep_p50": 36.893
+          },
+          "search_mcp_rare_7a329": {
+            "fff_p50": 0.373708,
+            "ripgrep_p50": 37.367834
+          }
+        },
+        "queries_per_trial": 6,
+        "real_query_hits_per_worktree": [
+          38,
+          38
+        ],
+        "ripgrep_workers_per_worktree": 4,
+        "trials": 12,
+        "warm_concurrent_ms": {
+          "fff": {
+            "p50": 0.342916,
+            "p95": 33.340041
+          },
+          "ripgrep_crates": {
+            "p50": 36.939958000000004,
+            "p95": 39.583792
+          }
+        },
+        "worktrees": 2
+      }
+    }
+  ]
+}

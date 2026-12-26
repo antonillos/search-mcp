@@ -1,0 +1,115 @@
+{
+  "description": "Paired Codex review and coding sessions",
+  "model": "Luna",
+  "reasoning": "medium",
+  "repository": "antonillos-skills",
+  "revision": "fec8d69",
+  "method": {
+    "encoding": "o200k_base",
+    "scope": "Tool text only. Session usage and cost are unknown.",
+    "fixture": "Original doctor.py and isolated copy of test_doctor.py for DoctorTest.test_opencode_jsonc and test_runtime_opencode_merges_sources_and_hides_diagnostics.",
+    "queries": [
+      "antdev-synthesizer scoped to doctor.py",
+      "antdev-synthesizer scoped to test_doctor.py"
+    ],
+    "tokenizer": "search-mcp release example session_payload, offline",
+    "legacy": "Reconstructed JSON from compact rows using serde_json key ordering and the noncompact content warning. Encoded each response separately."
+  },
+  "pairs": [
+    {
+      "pair": 1,
+      "fff": {
+        "tokens_with_notice": [
+          33,
+          72
+        ],
+        "tokens_without_notice": [
+          33,
+          26
+        ]
+      },
+      "search_mcp_compact": {
+        "tokens": [
+          40,
+          31
+        ]
+      },
+      "search_mcp_legacy_reconstructed": {
+        "tokens": [
+          62,
+          53
+        ]
+      }
+    },
+    {
+      "pair": 2,
+      "fff": {
+        "tokens_with_notice": [
+          33,
+          26
+        ],
+        "tokens_without_notice": [
+          33,
+          26
+        ],
+        "note": "First capture lacks the trailing comma present in the source and other captures."
+      },
+      "search_mcp_compact": {
+        "tokens": [
+          40,
+          31
+        ]
+      },
+      "search_mcp_legacy_reconstructed": {
+        "tokens": [
+          62,
+          53
+        ]
+      }
+    },
+    {
+      "pair": 3,
+      "fff": {
+        "tokens_with_notice": [
+          33,
+          72
+        ],
+        "tokens_without_notice": [
+          33,
+          26
+        ]
+      },
+      "search_mcp_compact": {
+        "tokens": [
+          40,
+          31
+        ]
+      },
+      "search_mcp_legacy_reconstructed": {
+        "tokens": [
+          62,
+          53
+        ]
+      }
+    }
+  ],
+  "multi_hit_probe": {
+    "fff_query": "test_doctor.py antdev",
+    "search_mcp_query": "antdev",
+    "include": "test_doctor.py",
+    "limit": 20,
+    "fff": {
+      "rows": 10,
+      "text_tokens": 215
+    },
+    "search_mcp_compact": {
+      "rows": 18,
+      "text_tokens": 418
+    },
+    "comparison": "First response only. The FFF filename constraint and search-mcp include target the same file. The 10 FFF lines occur among the 18 source-verified search-mcp lines. Different result coverage and representation prevent an equal-fidelity token comparison."
+  },
+  "execution_notes": [
+    "Four direct sandbox watcher attempts timed out in c1 and c2. cargo_run completed successfully.",
+    "All six sessions were accepted by the supervisor."
+  ]
+}

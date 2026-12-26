@@ -1,0 +1,18 @@
+[package]
+name = "search-mcp"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+fff-search = "=0.12.1"
+serde_json = "1"
+globset = "0.4"
+toml_edit = "0.23"
+libc = "0.2"
+ignore = "0.4"
+
+[dev-dependencies]
+grep-searcher = "0.1"
+grep-regex = "0.1"
+tempfile = "3"
+tiktoken-rs = "0.9"
