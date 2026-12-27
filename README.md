@@ -1,35 +1,13 @@
-<p align="center">
-  <img src="logo.svg" width="144" height="144" alt="Pixel art magnifying glass over code">
-</p>
-<h1 align="center">search-mcp</h1>
+# search-mcp
 
-**Search code across Git worktrees with AI agents in Codex and OpenCode.**
+![Two agents search separate Git worktrees in parallel. The author gets source paths and the reviewer gets test context.](worktrees.svg)
 
-search-mcp is a local Rust MCP server built on FFF. Each request selects a checkout and controls how much code the agent receives.
+**search-mcp** lets Codex and OpenCode search separate Git worktrees and request just the files, lines or context they need.
 
-[Build and install](#build-and-install) · [Tools](#search-tools) · [Benchmarks](#benchmarks)
+[Install](#build-and-install) · [Search tools](#search-tools) · [Benchmarks](#benchmarks)
 
-## Benchmarks
-
-**Warm search latency** · Both engines returned identical paths and line numbers for every query.
-
-| Java corpus | FFF index p50 / p95 | ripgrep crates p50 / p95 | Median speedup |
-| --- | ---: | ---: | ---: |
-| POI · 3,753 files | 12.65 / 37.34 ms | 50.83 / 52.39 ms | **4.0×** |
-| Lucene · 5,682 files | 4.27 / 71.09 ms | 80.83 / 83.62 ms | **18.9×** |
-
-Seven paired trials × five literals per corpus on macOS arm64. Speedup = ripgrep p50 ÷ FFF p50. Timings cover the engines only, excluding index setup, CLI startup and MCP transport.
-
-| Trade-off (median) | POI | Lucene |
-| --- | ---: | ---: |
-| FFF index setup | 86.99 ms | 137.95 ms |
-| Peak RSS · FFF / ripgrep crates | 31.6 / 9.8 MB | 54.2 / 10.1 MB |
-
-**Agent output** · For `public class`, returning paths instead of matching lines cut response tokens from 4,101 to 2,280 on POI and 4,061 to 2,378 on Lucene. Both modes stopped at 100 rows. In a separate two-hit capture, FFF used 148 tokens with both lines shortened, versus 227 for search-mcp.
-
-[Methodology](benchmarks/java-methodology.md) · [Raw results](benchmarks/java-results.json) · [Session measurements](benchmarks/session-results.json)
-
-## Two agents, two worktrees
+<details>
+<summary>Try the two-agent workflow</summary>
 
 An author renames `parseOrder` to `decodeOrder` while a reviewer checks the original behavior. Both agents can search in parallel under `--root /work`.
 
@@ -40,6 +18,41 @@ An author renames `parseOrder` to `decodeOrder` while a reviewer checks the orig
 | `include` | `["src/**/*.ts"]` | `["tests/**/*.ts"]` |
 | `mode` | `files` | `context` |
 | Result | Paths to check for missed renames | Test assertions around each call |
+
+</details>
+
+## Benchmarks
+
+![search-mcp returned 44% fewer response tokens on POI and 41% fewer on Lucene in files mode.](benchmarks/response-tokens.svg)
+
+For `public class`, `files` omits source lines. Both modes hit the 100-row limit. Counts cover tool output only.
+
+<details>
+<summary>Inside search-mcp · engine speed, memory and methodology</summary>
+
+search-mcp uses FFF for indexed search. This benchmark compares its index API with a four-worker baseline built from ripgrep crates.
+
+![Warm median latency on POI was 12.65 ms for FFF vs 50.83 ms for ripgrep crates (4.0×). On Lucene it was 4.27 vs 80.83 ms (18.9×).](benchmarks/latency.svg)
+
+Both engines matched the same paths and line numbers. Timings exclude indexing, startup and MCP transport.
+
+| Java corpus | FFF index p50 / p95 | ripgrep crates p50 / p95 | Median speedup |
+| --- | ---: | ---: | ---: |
+| POI · 3,753 files | 12.65 / 37.34 ms | 50.83 / 52.39 ms | **4.0×** |
+| Lucene · 5,682 files | 4.27 / 71.09 ms | 80.83 / 83.62 ms | **18.9×** |
+
+Seven paired trials × five literals per corpus on macOS arm64. Speedup = ripgrep p50 ÷ FFF p50.
+
+| Trade-off (median) | POI | Lucene |
+| --- | ---: | ---: |
+| FFF index setup | 86.99 ms | 137.95 ms |
+| Peak RSS · FFF / ripgrep crates | 31.6 / 9.8 MB | 54.2 / 10.1 MB |
+
+In a separate two-hit capture, FFF used 148 tokens with both lines shortened, versus 227 for search-mcp.
+
+[Methodology](benchmarks/java-methodology.md) · [Raw results](benchmarks/java-results.json) · [Session measurements](benchmarks/session-results.json)
+
+</details>
 
 ## Build and install
 

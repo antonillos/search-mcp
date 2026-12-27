@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="250" viewBox="0 0 960 250" font-family="Arial, sans-serif" fill="#222834">
+  <title>Median warm query time in milliseconds, FFF index versus ripgrep crates</title>
+  <rect width="960" height="250" rx="20" fill="#fff8ed"/>
+  <text x="30" y="41" font-size="25" font-weight="bold">search-mcp · Warm engine latency (p50)</text>
+  <text x="930" y="40" font-size="19" text-anchor="end">Engine only · lower is better</text>
+  <g transform="translate(30 69)" font-size="18">
+    <text y="25" font-size="21" font-weight="bold">POI</text>
+    <text y="55" font-size="24" font-weight="bold" fill="#b53200">4.0×</text>
+    <text x="118" y="21">FFF index</text>
+    <rect x="250" y="5" width="83.49" height="18" rx="3" fill="#e7440a"/>
+    <text x="344.49" y="21" font-weight="bold">12.65 ms</text>
+    <text x="118" y="55">ripgrep crates</text>
+    <rect x="250" y="39" width="335.45" height="18" rx="3" fill="#495568"/>
+    <text x="596.45" y="55" font-weight="bold">50.83 ms</text>
+  </g>
+  <g transform="translate(30 160)" font-size="18">
+    <text y="25" font-size="21" font-weight="bold">Lucene</text>
+    <text y="55" font-size="24" font-weight="bold" fill="#b53200">18.9×</text>
+    <text x="118" y="21">FFF index</text>
+    <rect x="250" y="5" width="28.21" height="18" rx="3" fill="#e7440a"/>
+    <text x="289.21" y="21" font-weight="bold">4.27 ms</text>
+    <text x="118" y="55">ripgrep crates</text>
+    <rect x="250" y="39" width="533.49" height="18" rx="3" fill="#495568"/>
+    <text x="794.49" y="55" font-weight="bold">80.83 ms</text>
+  </g>
+</svg>
