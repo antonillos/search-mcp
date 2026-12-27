@@ -10,7 +10,7 @@ use toml_edit::{Array, DocumentMut, Item, Table, TableLike, value};
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 const SKILL: &str = include_str!("../../skills/search-mcp/SKILL.md");
-const USAGE: &str = "Usage: search-mcp-install <codex|opencode|opencode-v1> --config ABS --skills-dir ABS --server ABS --root ABS [--root ABS ...] [--apply]";
+const USAGE: &str = "Usage: search-mcp-install <codex|opencode|opencode-v1> --config ABS --skills-dir ABS --server ABS [--root ABS ...] [--fallback-client CLIENT --fallback-config ABS] [--apply]";
 
 #[derive(Clone, Copy)]
 enum Client {
@@ -26,6 +26,8 @@ struct Options {
     server: String,
     roots: Vec<String>,
     apply: bool,
+    fallback: Option<(Client, PathBuf)>,
+    force: bool,
 }
 
 impl Options {
@@ -39,14 +41,32 @@ impl Options {
         let mut paths = BTreeMap::new();
         let mut roots = Vec::new();
         let mut apply = false;
+        let mut force = false;
+        let mut fallback_client = None;
         while let Some(flag) = args.next() {
             if flag == "--apply" && !apply {
                 apply = true;
                 continue;
             }
+            if flag == "--force" && !force {
+                force = true;
+                continue;
+            }
+            if flag == "--fallback-client" {
+                if fallback_client.is_some() {
+                    return Err("Repeated argument --fallback-client".into());
+                }
+                fallback_client = Some(match args.next().as_deref() {
+                    Some("codex") => Client::Codex,
+                    Some("opencode") => Client::OpenCode,
+                    Some("opencode-v1") => Client::OpenCodeV1,
+                    _ => return Err("Invalid --fallback-client".into()),
+                });
+                continue;
+            }
             if !matches!(
                 flag.as_str(),
-                "--config" | "--skills-dir" | "--server" | "--root"
+                "--config" | "--skills-dir" | "--server" | "--root" | "--fallback-config"
             ) {
                 return Err(format!("Unexpected argument {flag}\n{USAGE}").into());
             }
@@ -91,9 +111,11 @@ impl Options {
             .to_str()
             .ok_or("Server path must be UTF-8")?
             .to_owned();
-        if roots.is_empty() {
-            return Err("Supply at least one --root".into());
-        }
+        let fallback = match (fallback_client, paths.remove("--fallback-config")) {
+            (Some(client), Some(config)) => Some((client, config)),
+            (None, None) => None,
+            _ => return Err("Both --fallback-client and --fallback-config are required".into()),
+        };
         Ok(Self {
             client,
             config,
@@ -101,6 +123,8 @@ impl Options {
             server,
             roots,
             apply,
+            fallback,
+            force,
         })
     }
 }
@@ -152,7 +176,7 @@ fn codex(source: &str, server: &str, roots: &[String]) -> Result<(String, Vec<St
             || entry.contains_key("url"))
     {
         return Err(
-            "Existing Codex search-mcp registration uses another command or transport".into(),
+            "Existing Codex search-mcp registration uses another command or transport; use --force to migrate a local command".into(),
         );
     }
     let existing = match entry.get("args") {
@@ -369,7 +393,7 @@ fn opencode(
     let existing: Vec<String> = serde_json::from_str(&parsed[span.clone()])?;
     if transport != "local" || existing.first().map(String::as_str) != Some(server) {
         return Err(
-            "Existing OpenCode search-mcp registration uses another command or transport".into(),
+            "Existing OpenCode search-mcp registration uses another command or transport; use --force to migrate a local command".into(),
         );
     }
     let args = merged_args(&existing[1..], roots)?;
@@ -504,15 +528,127 @@ fn backup(path: &Path, before: &str) -> Result<PathBuf> {
     Err("Too many existing search-mcp backups".into())
 }
 
+fn render(
+    client: Client,
+    path: &Path,
+    source: &str,
+    server: &str,
+    roots: &[String],
+) -> Result<(String, Vec<String>)> {
+    let jsonc = path.extension().and_then(|ext| ext.to_str()) == Some("jsonc");
+    match client {
+        Client::Codex => codex(source, server, roots),
+        Client::OpenCode => opencode(source, server, roots, false, jsonc),
+        Client::OpenCodeV1 => opencode(source, server, roots, true, jsonc),
+    }
+}
+
+fn migrate_command(client: Client, path: &Path, source: &str, server: &str) -> Result<String> {
+    match client {
+        Client::Codex => {
+            let mut doc: DocumentMut = source.parse()?;
+            if let Some(entry) = doc
+                .get_mut("mcp_servers")
+                .and_then(Item::as_table_like_mut)
+                .and_then(|servers| servers.get_mut("search-mcp"))
+                .and_then(Item::as_table_like_mut)
+            {
+                if entry.contains_key("url") {
+                    return Err("Cannot migrate remote Codex registration".into());
+                }
+                if entry.get("command").and_then(Item::as_str).is_none() {
+                    return Err("Invalid Codex command".into());
+                }
+                if entry.get("command").and_then(Item::as_str) != Some(server) {
+                    entry.insert("command", value(server));
+                }
+            }
+            Ok(doc.to_string())
+        }
+        Client::OpenCode | Client::OpenCodeV1 => {
+            if source.is_empty() {
+                return Ok(source.to_owned());
+            }
+            let parsed = if path.extension().and_then(|e| e.to_str()) == Some("jsonc") {
+                mask_jsonc(source)?
+            } else {
+                source.to_owned()
+            };
+            serde_json::from_str::<Value>(&parsed)?;
+            let (_, root) = json_token(&parsed, 0)?;
+            let Some(mcp) = json_field(&parsed, root, "mcp")? else {
+                return Ok(source.to_owned());
+            };
+            let parent = match client {
+                Client::OpenCode => match json_field(&parsed, mcp, "servers")? {
+                    Some(v) => v,
+                    None => return Ok(source.to_owned()),
+                },
+                _ => mcp,
+            };
+            let Some(entry) = json_field(&parsed, parent, "search-mcp")? else {
+                return Ok(source.to_owned());
+            };
+            let transport = json_field(&parsed, entry.clone(), "type")?
+                .ok_or("Missing OpenCode search-mcp type")?;
+            if serde_json::from_str::<String>(&parsed[transport])? != "local" {
+                return Err("Cannot migrate remote OpenCode registration".into());
+            }
+            let span = json_field(&parsed, entry, "command")?.ok_or("Missing OpenCode command")?;
+            let (_, first) = json_token(&parsed, span.start + 1)?;
+            let old: String = serde_json::from_str(&parsed[first.clone()])?;
+            if old == server {
+                return Ok(source.to_owned());
+            }
+            let mut updated = source.to_owned();
+            updated.replace_range(first, &serde_json::to_string(server)?);
+            Ok(updated)
+        }
+    }
+}
+
 fn install(options: Options) -> Result<()> {
     let config_before = read_existing(&options.config)?;
-    let source = config_before.as_deref().unwrap_or_default();
-    let jsonc = options.config.extension().and_then(|ext| ext.to_str()) == Some("jsonc");
-    let (after, args) = match options.client {
-        Client::Codex => codex(source, &options.server, &options.roots)?,
-        Client::OpenCode => opencode(source, &options.server, &options.roots, false, jsonc)?,
-        Client::OpenCodeV1 => opencode(source, &options.server, &options.roots, true, jsonc)?,
+    let original = config_before.as_deref().unwrap_or_default();
+    let migrated = if options.force {
+        migrate_command(options.client, &options.config, original, &options.server)?
+    } else {
+        original.to_owned()
     };
+    let source = migrated.as_str();
+    let (mut after, mut args) = render(
+        options.client,
+        &options.config,
+        source,
+        &options.server,
+        &options.roots,
+    )?;
+    if !args.chunks(2).any(|pair| pair[0] == "--root")
+        && let Some((client, path)) = &options.fallback
+    {
+        let fallback_source = read_existing(path)?.unwrap_or_default();
+        let fallback_source = if options.force {
+            migrate_command(*client, path, &fallback_source, &options.server)?
+        } else {
+            fallback_source
+        };
+        let (_, fallback_args) = render(*client, path, &fallback_source, &options.server, &[])?;
+        let roots: Vec<String> = fallback_args
+            .chunks(2)
+            .filter(|pair| pair[0] == "--root")
+            .map(|pair| pair[1].clone())
+            .collect();
+        (after, args) = render(
+            options.client,
+            &options.config,
+            source,
+            &options.server,
+            &roots,
+        )?;
+    }
+    if !args.chunks(2).any(|pair| pair[0] == "--root") {
+        return Err("Supply at least one --root; no configured roots were found".into());
+    }
     let config = Change {
         path: options.config,
         before: config_before,
@@ -675,6 +811,28 @@ command = "/bin/other"
         ] {
             assert!(opencode(malformed, BINARY, &roots, false, true).is_err());
         }
+        Ok(())
+    }
+
+    #[test]
+    fn force_migrates_local_commands_preserving_roots_and_options() -> Result<()> {
+        let source = r#"{"mcp":{"servers":{"search-mcp":{"type":"local","command":["/old/search-mcp","--root","/old","--workers","2"],"disabled":true}}}}"#;
+        let migrated = migrate_command(
+            Client::OpenCode,
+            Path::new("/tmp/opencode.json"),
+            source,
+            BINARY,
+        )?;
+        let (updated, args) = opencode(&migrated, BINARY, &[], false, false)?;
+        assert_eq!(args, ["--root", "/old", "--workers", "2"]);
+        assert!(updated.contains("\"disabled\":true"));
+        assert!(updated.contains(BINARY));
+        let source =
+            "[mcp_servers.search-mcp]\ncommand = '/old/search-mcp'\nargs = ['--root', '/old']\n";
+        let migrated =
+            migrate_command(Client::Codex, Path::new("/tmp/config.toml"), source, BINARY)?;
+        assert_eq!(codex(&migrated, BINARY, &[])?.1, ["--root", "/old"]);
+        assert!(migrate_command(Client::OpenCode, Path::new("/tmp/opencode.json"), r#"{"mcp":{"servers":{"search-mcp":{"type":"remote","url":"https://example.test"}}}}"#, BINARY).is_err());
         Ok(())
     }
 

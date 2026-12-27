@@ -38,6 +38,37 @@ Search responses contain a text content item holding JSON with `results` and `tr
 
 ## Register and install the skill
 
+To build and install both binaries in `~/.local/libexec/search-mcp` and register
+both Codex and OpenCode, run:
+
+```sh
+./install.sh --root /absolute/parent/of/checkouts
+```
+
+Repeat `--root` for additional existing directories. On reinstall, omit `--root`
+to preserve each client's configured roots. If only one client has roots, the
+other is initialized with those roots. A first installation requires `--root`.
+The script previews both
+registrations before applying either, retains existing roots and settings, and
+uses the Rust installer below for skills and numbered backups. It installs the
+binaries before previewing registrations; a conflict leaves those binaries in
+place but prevents configuration changes. Each subsequent file update is
+independent, so a later I/O error can leave a partial installation; correct the
+error and rerun. Restart or reload both clients afterward.
+
+Set `PREFIX` (default `~/.local`) or `BIN_DIR` to change the stable binary
+location. A `search-mcp` command link is installed under `PREFIX/bin` when
+that path is available. `CODEX_CONFIG`, `CODEX_SKILLS_DIR`, `OPENCODE_CONFIG`, and
+`OPENCODE_SKILLS_DIR` override client paths; all paths must be absolute. The
+default OpenCode config is `~/.config/opencode/opencode.json`, or the existing
+`opencode.jsonc` if JSON is absent. If both exist, set `OPENCODE_CONFIG`
+explicitly. Use `--opencode-v1` for the older
+layout, or `--no-build` to reuse `target/release` without checking freshness.
+Use `--force` to migrate an existing local registration to the installed binary while retaining its arguments and creating a configuration backup. Remote registrations require manual changes. Run `./install.sh --help` for all options.
+
+For individual clients or a preview without applying changes, use the Rust
+installer directly:
+
 Build both binaries with `cargo build --release --locked --bins`. Use a stable absolute path to the server binary so the client can start it from any workspace. Supply the actual config and skills paths for the client you intend to change.
 
 For a standard Codex setup, preview the registration and skill installation:
