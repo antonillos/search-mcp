@@ -1,10 +1,34 @@
-# search-mcp
+<p align="center">
+  <img src="worktrees.svg" width="100%" alt="search-mcp lets an author find source files and a reviewer inspect tests in separate Git worktrees.">
+</p>
 
-![Two agents search separate Git worktrees in parallel. The author gets source paths and the reviewer gets test context.](worktrees.svg)
+<h1 align="center">search-mcp</h1>
 
-**search-mcp** lets Codex and OpenCode search separate Git worktrees and request just the files, lines or context they need.
+<p align="center">
+  Search local code from Codex or OpenCode.<br>
+  Pick a Git worktree and get paths, counts, matching lines or context.
+</p>
 
-[Install](#build-and-install) · [Search tools](#search-tools) · [Benchmarks](#benchmarks)
+<p align="center">
+  <a href="#quick-start"><strong>Quick start</strong></a> ·
+  <a href="#build-and-install">Install</a> ·
+  <a href="#benchmarks">Benchmarks</a> ·
+  <a href="#search-tools">Tools</a>
+</p>
+
+| I want to… | Start here |
+| --- | --- |
+| Review a change while another agent edits it | [Two worktrees](#parallel-search) |
+| Keep source lines out of the first response | [Response modes](#response-modes) |
+| Compare token counts and search speed | [Benchmarks](#benchmarks) |
+
+## Quick start
+
+[Install and register](#build-and-install) once, then try this in a fresh agent session.
+
+> Use search-mcp to find `parseOrder` in this worktree. List the file paths first. Then show only the test assertions around each call. Flag any truncated results.
+
+### Parallel search
 
 <details>
 <summary>Try the two-agent workflow</summary>
@@ -21,59 +45,29 @@ An author renames `parseOrder` to `decodeOrder` while a reviewer checks the orig
 
 </details>
 
-## Benchmarks
-
-![search-mcp returned 44% fewer response tokens on POI and 41% fewer on Lucene in files mode.](benchmarks/response-tokens.svg)
-
-For `public class`, `files` omits source lines. Both modes hit the 100-row limit. Counts cover tool output only.
-
-<details>
-<summary>Inside search-mcp · engine speed, memory and methodology</summary>
-
-search-mcp uses FFF for indexed search. This benchmark compares its index API with a four-worker baseline built from ripgrep crates.
-
-![Warm median latency on POI was 12.65 ms for FFF vs 50.83 ms for ripgrep crates (4.0×). On Lucene it was 4.27 vs 80.83 ms (18.9×).](benchmarks/latency.svg)
-
-Both engines matched the same paths and line numbers. Timings exclude indexing, startup and MCP transport.
-
-| Java corpus | FFF index p50 / p95 | ripgrep crates p50 / p95 | Median speedup |
-| --- | ---: | ---: | ---: |
-| POI · 3,753 files | 12.65 / 37.34 ms | 50.83 / 52.39 ms | **4.0×** |
-| Lucene · 5,682 files | 4.27 / 71.09 ms | 80.83 / 83.62 ms | **18.9×** |
-
-Seven paired trials × five literals per corpus on macOS arm64. Speedup = ripgrep p50 ÷ FFF p50.
-
-| Trade-off (median) | POI | Lucene |
-| --- | ---: | ---: |
-| FFF index setup | 86.99 ms | 137.95 ms |
-| Peak RSS · FFF / ripgrep crates | 31.6 / 9.8 MB | 54.2 / 10.1 MB |
-
-In a separate two-hit capture, FFF used 148 tokens with both lines shortened, versus 227 for search-mcp.
-
-[Methodology](benchmarks/java-methodology.md) · [Raw results](benchmarks/java-results.json) · [Session measurements](benchmarks/session-results.json)
-
-</details>
-
 ## Build and install
 
-Run [install.sh](install.sh) from the checkout with Bash and Cargo installed.
+**1. Install or update** from the search-mcp checkout with Bash and Cargo.
 
 ```sh
 ./install.sh
 ```
 
-This installs both release binaries in `~/.local/libexec/search-mcp` and updates the Codex and OpenCode skills. Client registrations stay unchanged. Add `~/.local/bin` to your `PATH` if needed.
+This installs both binaries and both skills. Add `~/.local/bin` to your `PATH` if needed.
 
-### Register an agent
+**2. Register your client** from a trusted checkout, then reload it.
 
-From a trusted checkout, run the command for your client.
+| Client | Command |
+| --- | --- |
+| Codex | `search-mcp agent install codex --root "$PWD"` |
+| OpenCode | `search-mcp agent install opencode --root "$PWD"` |
 
-```sh
-search-mcp agent install codex --root "$PWD"
-search-mcp agent install opencode --root "$PWD"
-```
+Repeat `--root` for additional trusted directories. Existing roots are preserved.
 
-Each command applies changes to the selected client immediately. Supply at least one existing absolute directory. Repeat `--root` to add more directories. Existing roots are preserved. Reload the selected client. Use `opencode-v1` for the older layout.
+<details>
+<summary>Install paths, options and older OpenCode versions</summary>
+
+The default binary directory is `~/.local/libexec/search-mcp`. Use `opencode-v1` for the older layout.
 
 | Task | Command |
 | --- | --- |
@@ -86,7 +80,10 @@ Set `PREFIX` (default `~/.local`) or `BIN_DIR` to change the binary location. Th
 
 Agent registration honors `CODEX_CONFIG` and `OPENCODE_CONFIG`. Use absolute paths. If both `opencode.json` and `opencode.jsonc` exist, set `OPENCODE_CONFIG` explicitly. Use `--force` on the agent command to migrate a local registration with a numbered backup. Remote registrations require manual changes.
 
-### Manual installer
+</details>
+
+<details>
+<summary>Manual installation and configuration preview</summary>
 
 To configure clients individually, build both binaries without running `install.sh`.
 
@@ -122,17 +119,57 @@ Review the reported files and command, then repeat with `--apply`. The installer
 
 Restart or reload the selected client after applying, then invoke `search_status` with the exact absolute checkout as `directory`. Use `find_files`, `grep`, and `multi_grep` for filename search, one literal, and alternative literals respectively. Send the actual linked-worktree directory when searching a worktree. If the registered roots do not cover the target, preview an additional root with the same installer.
 
-## Run the server directly
+</details>
+
+## Benchmarks
+
+### Response tokens
+
+![search-mcp returned 44% fewer response tokens on POI and 41% fewer on Lucene in files mode.](benchmarks/response-tokens.svg)
+
+For `public class`, `files` omits source lines. Both modes hit the 100-row limit. Counts cover tool output only.
+
+### Warm search latency
+
+search-mcp uses FFF for indexed search. This benchmark compares its index API with a four-worker baseline built from ripgrep crates.
+
+![Warm median latency on POI was 12.65 ms for FFF vs 50.83 ms for ripgrep crates (4.0×). On Lucene it was 4.27 vs 80.83 ms (18.9×).](benchmarks/latency.svg)
+
+Both engines matched the same paths and line numbers. Timings exclude indexing, startup and MCP transport.
+
+<details>
+<summary>Trial design, p95, memory and raw results</summary>
+
+| Java corpus | FFF index p50 / p95 | ripgrep crates p50 / p95 | Median speedup |
+| --- | ---: | ---: | ---: |
+| POI · 3,753 files | 12.65 / 37.34 ms | 50.83 / 52.39 ms | **4.0×** |
+| Lucene · 5,682 files | 4.27 / 71.09 ms | 80.83 / 83.62 ms | **18.9×** |
+
+Seven paired trials × five literals per corpus on macOS arm64. Speedup = ripgrep p50 ÷ FFF p50.
+
+| Trade-off (median) | POI | Lucene |
+| --- | ---: | ---: |
+| FFF index setup | 86.99 ms | 137.95 ms |
+| Peak RSS · FFF / ripgrep crates | 31.6 / 9.8 MB | 54.2 / 10.1 MB |
+
+In a separate two-hit capture, FFF used 148 tokens with both lines shortened, versus 227 for search-mcp.
+
+[Methodology](benchmarks/java-methodology.md) · [Raw results](benchmarks/java-results.json) · [Session measurements](benchmarks/session-results.json)
+
+</details>
+
+<details>
+<summary>Earlier worktree benchmark</summary>
+
+The older [worktree comparison results](benchmarks/results.json) record a different workload and earlier implementation. The comparison example creates a disposable clone and two linked worktrees and compares native ripgrep crates with the FFF-backed engine. These measurements do not measure simultaneous requests through the current stdio server. Run
 
 ```sh
-target/release/search-mcp --root /absolute/parent/of/checkouts
+cargo run --release --locked --example compare -- /absolute/local/repo 2000 12
 ```
 
-Supply `--root` more than once to allow multiple parent directories. The server requires at least one absolute, existing root. It accepts newline-delimited JSON-RPC on standard input and writes responses to standard output. Complete the MCP initialize handshake and initialized notification before calling tools. For example,
+The FFF dependency brings native git2 and LMDB dependencies. Interpret benchmark results in the context of their recorded environment and workload.
 
-```json
-{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"grep","arguments":{"directory":"/absolute/parent/of/checkouts/project","literal":"struct Request","include":["src/**/*.rs"],"exclude":["**/generated/**"],"mode":"files"}}}
-```
+</details>
 
 ## Search tools
 
@@ -145,6 +182,20 @@ Pass the exact absolute Git checkout or linked-worktree path as `directory`. Use
 | `multi_grep` | `literals` | Any of up to 32 case-sensitive literals in one scan |
 | `search_text` | `literal` | Minimal path and line results |
 
+### Response modes
+
+| Mode | What the agent gets |
+| --- | --- |
+| `files` | Matching paths |
+| `count` | Matching line counts per file |
+| `matches` (default) | Line numbers and text |
+| `context` | Matches with up to five lines on either side |
+
+Use these modes with `grep` and `multi_grep`. If `truncated` is true, narrow the search.
+
+<details>
+<summary>Filters, compact output and response limits</summary>
+
 For `find_files`, `grep`, and `multi_grep`, optional `include` and `exclude` arrays contain checkout-relative globs. Exclusions take precedence. For `grep` and `multi_grep`, choose `mode: "files"` for paths, `"count"` for per-file matching line counts, `"matches"` (default) for lines and text, or `"context"` for surrounding lines. The `context` setting defaults to 2 lines on each side and accepts 0–5.
 
 ```json
@@ -155,11 +206,33 @@ Set `format: "compact"` for `find_files`, `grep`, or `multi_grep` to reduce resp
 
 Search responses contain a text content item holding JSON with `results` and `truncated`. The default `limit` is 20 and the maximum is 100. A true `truncated` indicates the row or response byte limit was reached. Long snippets may set `text_truncated`; read the source for complete lines. Narrow the query or glob to retrieve additional results.
 
+</details>
+
+<details>
+<summary>Run the server directly over stdio</summary>
+
+```sh
+target/release/search-mcp --root /absolute/parent/of/checkouts
+```
+
+Supply `--root` more than once to allow multiple parent directories. The server requires at least one absolute, existing root. It accepts newline-delimited JSON-RPC on standard input and writes responses to standard output. Complete the MCP initialize handshake and initialized notification before calling tools. For example,
+
+```json
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"grep","arguments":{"directory":"/absolute/parent/of/checkouts/project","literal":"struct Request","include":["src/**/*.rs"],"exclude":["**/generated/**"],"mode":"files"}}}
+```
+
+</details>
+
 ## Scope and limitations
+
+<details>
+<summary>Trusted roots, file coverage and index freshness</summary>
 
 Only canonical directories under an authorized root with a non-symlink `.git` file or directory are accepted. Root selection establishes a local trust boundary; this proof of concept is intended for trusted local clients and checkouts, not hostile concurrent filesystem mutation. A `.git` marker alone does not authenticate a repository. Content searches (`search_text`, `grep`, and `multi_grep`) skip files larger than 10 MiB and include a warning that results may be incomplete. The warning appears on every content search without scanning for oversized files. Engine indexing and traversal behavior, including ignore rules and symlink handling, also limits search coverage.
 
 Indexes are cached with least recently used eviction and replaced when checkout directory identity changes. Watchers track changes, but use `refresh: true` on a search to explicitly rebuild a possibly stale index. Searches can run concurrently and responses may arrive out of order. Match responses to request IDs. A full search queue returns an error, and an occupied index cache may require retrying after active searches finish.
+
+</details>
 
 ## Resource limits
 
@@ -172,14 +245,9 @@ The server accepts the following options alongside repeatable `--root` flags.
 | `--max-response-bytes` | 32768 (32 KiB) | 512–16777216 |
 | `--workers` | 4 | 1–32 |
 
+<details>
+<summary>Memory allocation and request limits</summary>
+
 The memory budget controls content-cache allocation and metadata admission estimates per index. Each index receives an equal share of the budget. Half is reserved for the metadata admission estimate and the remainder for content caching. Metadata admission uses a per-entry estimate and may reject large checkouts. This budget is not a process RSS limit. The response byte limit applies to serialized responses, so it can truncate results before the requested row limit. Tool listings use a separate minimum allowance of 32 KiB so clients can discover tools even with a small response limit. Request lines are limited to 256 KiB.
 
-## Earlier worktree benchmark
-
-The older [worktree comparison results](benchmarks/results.json) record a different workload and earlier implementation. The comparison example creates a disposable clone and two linked worktrees and compares native ripgrep crates with the FFF-backed engine. These measurements do not measure simultaneous requests through the current stdio server. Run
-
-```sh
-cargo run --release --locked --example compare -- /absolute/local/repo 2000 12
-```
-
-The FFF dependency brings native git2 and LMDB dependencies. Interpret benchmark results in the context of their recorded environment and workload.
+</details>
