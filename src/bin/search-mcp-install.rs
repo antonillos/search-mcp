@@ -10,7 +10,7 @@ use toml_edit::{Array, DocumentMut, Item, Table, TableLike, value};
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 const SKILL: &str = include_str!("../../skills/search-mcp/SKILL.md");
-const USAGE: &str = "Usage: search-mcp-install <codex|opencode|opencode-v1> --config ABS --skills-dir ABS --server ABS [--root ABS ...] [--fallback-client CLIENT --fallback-config ABS] [--apply]";
+const USAGE: &str = "Usage: search-mcp-install <codex|opencode|opencode-v1> --config ABS --skills-dir ABS --server ABS [--root ABS ...] [--fallback-client CLIENT --fallback-config ABS] [--apply]\n       search-mcp-install skills --skills-dir ABS --apply";
 
 #[derive(Clone, Copy)]
 enum Client {
@@ -42,6 +42,7 @@ impl Options {
         let mut roots = Vec::new();
         let mut apply = false;
         let mut force = false;
+
         let mut fallback_client = None;
         while let Some(flag) = args.next() {
             if flag == "--apply" && !apply {
@@ -646,18 +647,20 @@ fn install(options: Options) -> Result<()> {
             &roots,
         )?;
     }
-    if !args.chunks(2).any(|pair| pair[0] == "--root") {
+    let missing_roots = !args.chunks(2).any(|pair| pair[0] == "--root");
+    if missing_roots {
         return Err("Supply at least one --root; no configured roots were found".into());
     }
-    let config = Change {
-        path: options.config,
-        before: config_before,
-        after,
-    };
     let skill = Change {
         before: read_existing(&options.skill)?,
         path: options.skill,
         after: SKILL.to_owned(),
+    };
+
+    let config = Change {
+        path: options.config,
+        before: config_before,
+        after,
     };
     println!(
         "{}",
@@ -686,6 +689,22 @@ fn install(options: Options) -> Result<()> {
     Ok(())
 }
 
+fn install_skill(args: Vec<String>) -> Result<()> {
+    let [_, flag, dir, apply] = args.as_slice() else {
+        return Err(USAGE.into());
+    };
+    if flag != "--skills-dir" || !Path::new(dir).is_absolute() || apply != "--apply" {
+        return Err(USAGE.into());
+    }
+    let path = Path::new(dir).join("search-mcp/SKILL.md");
+    Change {
+        before: read_existing(&path)?,
+        path,
+        after: SKILL.to_owned(),
+    }
+    .apply()
+}
+
 fn main() -> std::process::ExitCode {
     let mut args = env::args().skip(1).peekable();
     if args
@@ -695,7 +714,12 @@ fn main() -> std::process::ExitCode {
         println!("{USAGE}");
         return std::process::ExitCode::SUCCESS;
     }
-    match Options::parse(args).and_then(install) {
+    let result = if args.peek().is_some_and(|arg| arg == "skills") {
+        install_skill(args.collect())
+    } else {
+        Options::parse(args).and_then(install)
+    };
+    match result {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error}");

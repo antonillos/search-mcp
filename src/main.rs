@@ -1,3 +1,4 @@
+mod agent;
 mod cache;
 mod query;
 
@@ -251,6 +252,9 @@ fn read_requests(
 }
 
 fn main() -> io::Result<()> {
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("agent")) {
+        return agent::run();
+    }
     let config =
         Config::parse().map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?;
     run(Server {

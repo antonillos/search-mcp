@@ -1,11 +1,117 @@
-# search-mcp
+<p align="center">
+  <img src="logo.svg" width="144" height="144" alt="Pixel art magnifying glass over code">
+</p>
+<h1 align="center">search-mcp</h1>
 
-A native Rust MCP server for filename and literal text search over local Git checkouts and linked worktrees.
+**Search code across Git worktrees with AI agents in Codex and OpenCode.**
 
-## Build and run
+search-mcp is a local Rust MCP server built on FFF. Each request selects a checkout and controls how much code the agent receives.
+
+[Build and install](#build-and-install) · [Tools](#search-tools) · [Benchmarks](#benchmarks)
+
+## Benchmarks
+
+**Warm search latency** · Both engines returned identical paths and line numbers for every query.
+
+| Java corpus | FFF index p50 / p95 | ripgrep crates p50 / p95 | Median speedup |
+| --- | ---: | ---: | ---: |
+| POI · 3,753 files | 12.65 / 37.34 ms | 50.83 / 52.39 ms | **4.0×** |
+| Lucene · 5,682 files | 4.27 / 71.09 ms | 80.83 / 83.62 ms | **18.9×** |
+
+Seven paired trials × five literals per corpus on macOS arm64. Speedup = ripgrep p50 ÷ FFF p50. Timings cover the engines only, excluding index setup, CLI startup and MCP transport.
+
+| Trade-off (median) | POI | Lucene |
+| --- | ---: | ---: |
+| FFF index setup | 86.99 ms | 137.95 ms |
+| Peak RSS · FFF / ripgrep crates | 31.6 / 9.8 MB | 54.2 / 10.1 MB |
+
+**Agent output** · For `public class`, returning paths instead of matching lines cut response tokens from 4,101 to 2,280 on POI and 4,061 to 2,378 on Lucene. Both modes stopped at 100 rows. In a separate two-hit capture, FFF used 148 tokens with both lines shortened, versus 227 for search-mcp.
+
+[Methodology](benchmarks/java-methodology.md) · [Raw results](benchmarks/java-results.json) · [Session measurements](benchmarks/session-results.json)
+
+## Two agents, two worktrees
+
+An author renames `parseOrder` to `decodeOrder` while a reviewer checks the original behavior. Both agents can search in parallel under `--root /work`.
+
+| Tool argument | Author · `multi_grep` | Reviewer · `grep` |
+| --- | --- | --- |
+| `directory` | `/work/orders-rename` | `/work/orders-main` |
+| Search | `literals: ["parseOrder", "decodeOrder"]` | `literal: "parseOrder"` |
+| `include` | `["src/**/*.ts"]` | `["tests/**/*.ts"]` |
+| `mode` | `files` | `context` |
+| Result | Paths to check for missed renames | Test assertions around each call |
+
+## Build and install
+
+Run [install.sh](install.sh) from the checkout with Bash and Cargo installed.
 
 ```sh
-cargo build --release --locked --bins
+./install.sh
+```
+
+This installs both release binaries in `~/.local/libexec/search-mcp` and updates the Codex and OpenCode skills. Client registrations stay unchanged. Add `~/.local/bin` to your `PATH` if needed.
+
+### Register an agent
+
+From a trusted checkout, run the command for your client.
+
+```sh
+search-mcp agent install codex --root "$PWD"
+search-mcp agent install opencode --root "$PWD"
+```
+
+Each command applies changes to the selected client immediately. Supply at least one existing absolute directory. Repeat `--root` to add more directories. Existing roots are preserved. Reload the selected client. Use `opencode-v1` for the older layout.
+
+| Task | Command |
+| --- | --- |
+| Install or update binaries and skills | `./install.sh` |
+| Reuse existing release binaries without checking freshness | `./install.sh --no-build` |
+| Add multiple roots to Codex | `search-mcp agent install codex --root /work/repos --root /work/trees` |
+| Show registration options | `search-mcp agent install --help` |
+
+Set `PREFIX` (default `~/.local`) or `BIN_DIR` to change the binary location. The script links `search-mcp` under `PREFIX/bin` when available. Set `CODEX_SKILLS_DIR` or `OPENCODE_SKILLS_DIR` to override skill locations.
+
+Agent registration honors `CODEX_CONFIG` and `OPENCODE_CONFIG`. Use absolute paths. If both `opencode.json` and `opencode.jsonc` exist, set `OPENCODE_CONFIG` explicitly. Use `--force` on the agent command to migrate a local registration with a numbered backup. Remote registrations require manual changes.
+
+### Manual installer
+
+To configure clients individually, build both binaries without running `install.sh`.
+
+```sh
+cargo build --release --locked --bins --target-dir target
+```
+
+Use a stable absolute path to the server binary so the client can start it from any workspace. Supply the actual config and skills paths for the client you intend to change.
+
+For a standard Codex setup, preview the registration and skill installation:
+
+```sh
+target/release/search-mcp-install codex \
+  --config "${CODEX_HOME:-$HOME/.codex}/config.toml" \
+  --skills-dir "$HOME/.agents/skills" \
+  --server "$PWD/target/release/search-mcp" \
+  --root /absolute/parent/of/checkouts
+```
+
+For OpenCode V2, point `--config` at the active `opencode.json` or `opencode.jsonc`:
+
+```sh
+target/release/search-mcp-install opencode \
+  --config "$HOME/.config/opencode/opencode.jsonc" \
+  --skills-dir "$HOME/.config/opencode/skills" \
+  --server "$PWD/target/release/search-mcp" \
+  --root /absolute/parent/of/checkouts
+```
+
+Use `opencode-v1` for the older registration layout. The installer targets `mcp_servers.search-mcp` for [Codex](https://developers.openai.com/codex/mcp/), `mcp.servers.search-mcp` for [OpenCode V2](https://opencode.ai/docs/mcp-servers/), and `mcp.search-mcp` for OpenCode V1. It installs the bundled [skill](skills/search-mcp/SKILL.md) under the supplied skills directory.
+
+Review the reported files and command, then repeat with `--apply`. The installer retains existing roots and other settings, preserves OpenCode comments and trailing commas outside edits, and creates a numbered sibling backup before replacing each existing file. Repeating the same invocation produces no additional changes. A conflicting command, unexpected registration structure, or invalid configuration requires a manual merge. Each file is updated independently. If the config update fails after the skill was installed, correct the reported problem and rerun the installer.
+
+Restart or reload the selected client after applying, then invoke `search_status` with the exact absolute checkout as `directory`. Use `find_files`, `grep`, and `multi_grep` for filename search, one literal, and alternative literals respectively. Send the actual linked-worktree directory when searching a worktree. If the registered roots do not cover the target, preview an additional root with the same installer.
+
+## Run the server directly
+
+```sh
 target/release/search-mcp --root /absolute/parent/of/checkouts
 ```
 
@@ -36,67 +142,6 @@ Set `format: "compact"` for `find_files`, `grep`, or `multi_grep` to reduce resp
 
 Search responses contain a text content item holding JSON with `results` and `truncated`. The default `limit` is 20 and the maximum is 100. A true `truncated` indicates the row or response byte limit was reached. Long snippets may set `text_truncated`; read the source for complete lines. Narrow the query or glob to retrieve additional results.
 
-## Register and install the skill
-
-To build and install both binaries in `~/.local/libexec/search-mcp` and register
-both Codex and OpenCode, run:
-
-```sh
-./install.sh --root /absolute/parent/of/checkouts
-```
-
-Repeat `--root` for additional existing directories. On reinstall, omit `--root`
-to preserve each client's configured roots. If only one client has roots, the
-other is initialized with those roots. A first installation requires `--root`.
-The script previews both
-registrations before applying either, retains existing roots and settings, and
-uses the Rust installer below for skills and numbered backups. It installs the
-binaries before previewing registrations; a conflict leaves those binaries in
-place but prevents configuration changes. Each subsequent file update is
-independent, so a later I/O error can leave a partial installation; correct the
-error and rerun. Restart or reload both clients afterward.
-
-Set `PREFIX` (default `~/.local`) or `BIN_DIR` to change the stable binary
-location. A `search-mcp` command link is installed under `PREFIX/bin` when
-that path is available. `CODEX_CONFIG`, `CODEX_SKILLS_DIR`, `OPENCODE_CONFIG`, and
-`OPENCODE_SKILLS_DIR` override client paths; all paths must be absolute. The
-default OpenCode config is `~/.config/opencode/opencode.json`, or the existing
-`opencode.jsonc` if JSON is absent. If both exist, set `OPENCODE_CONFIG`
-explicitly. Use `--opencode-v1` for the older
-layout, or `--no-build` to reuse `target/release` without checking freshness.
-Use `--force` to migrate an existing local registration to the installed binary while retaining its arguments and creating a configuration backup. Remote registrations require manual changes. Run `./install.sh --help` for all options.
-
-For individual clients or a preview without applying changes, use the Rust
-installer directly:
-
-Build both binaries with `cargo build --release --locked --bins`. Use a stable absolute path to the server binary so the client can start it from any workspace. Supply the actual config and skills paths for the client you intend to change.
-
-For a standard Codex setup, preview the registration and skill installation:
-
-```sh
-target/release/search-mcp-install codex \
-  --config "${CODEX_HOME:-$HOME/.codex}/config.toml" \
-  --skills-dir "$HOME/.agents/skills" \
-  --server "$PWD/target/release/search-mcp" \
-  --root /absolute/parent/of/checkouts
-```
-
-For OpenCode V2, point `--config` at the active `opencode.json` or `opencode.jsonc`:
-
-```sh
-target/release/search-mcp-install opencode \
-  --config "$HOME/.config/opencode/opencode.jsonc" \
-  --skills-dir "$HOME/.config/opencode/skills" \
-  --server "$PWD/target/release/search-mcp" \
-  --root /absolute/parent/of/checkouts
-```
-
-Use `opencode-v1` for the older registration layout. The installer targets `mcp_servers.search-mcp` for [Codex](https://developers.openai.com/codex/mcp/), `mcp.servers.search-mcp` for [OpenCode V2](https://opencode.ai/docs/mcp-servers/), and `mcp.search-mcp` for OpenCode V1. It installs the bundled [skill](skills/search-mcp/SKILL.md) under the supplied skills directory.
-
-Review the reported files and command, then repeat with `--apply`. The installer retains existing roots and other settings, preserves OpenCode comments and trailing commas outside edits, and creates a numbered sibling backup before replacing each existing file. Repeating the same invocation produces no additional changes. A conflicting command, unexpected registration structure, or invalid configuration requires a manual merge. Each file is updated independently. If the config update fails after the skill was installed, correct the reported problem and rerun the installer.
-
-Restart or reload the selected client after applying, then invoke `search_status` with the exact absolute checkout as `directory`. Use `find_files`, `grep`, and `multi_grep` for filename search, one literal, and alternative literals respectively. Send the actual linked-worktree directory when searching a worktree. If the registered roots do not cover the target, preview an additional root with the same installer.
-
 ## Scope and limitations
 
 Only canonical directories under an authorized root with a non-symlink `.git` file or directory are accepted. Root selection establishes a local trust boundary; this proof of concept is intended for trusted local clients and checkouts, not hostile concurrent filesystem mutation. A `.git` marker alone does not authenticate a repository. Content searches (`search_text`, `grep`, and `multi_grep`) skip files larger than 10 MiB and include a warning that results may be incomplete. The warning appears on every content search without scanning for oversized files. Engine indexing and traversal behavior, including ignore rules and symlink handling, also limits search coverage.
@@ -116,9 +161,7 @@ The server accepts the following options alongside repeatable `--root` flags.
 
 The memory budget controls content-cache allocation and metadata admission estimates per index. Each index receives an equal share of the budget. Half is reserved for the metadata admission estimate and the remainder for content caching. Metadata admission uses a per-entry estimate and may reject large checkouts. This budget is not a process RSS limit. The response byte limit applies to serialized responses, so it can truncate results before the requested row limit. Tool listings use a separate minimum allowance of 32 KiB so clients can discover tools even with a small response limit. Request lines are limited to 256 KiB.
 
-## Benchmarks
-
-The [Java benchmark methodology](benchmarks/java-methodology.md) describes the Apache POI and Lucene corpora, paired trials, parity checks, RSS, CPU, and MCP token measurements. The [Java results](benchmarks/java-results.json) record the measured workload. Run the harness with the commands in the methodology.
+## Earlier worktree benchmark
 
 The older [worktree comparison results](benchmarks/results.json) record a different workload and earlier implementation. The comparison example creates a disposable clone and two linked worktrees and compares native ripgrep crates with the FFF-backed engine. These measurements do not measure simultaneous requests through the current stdio server. Run
 

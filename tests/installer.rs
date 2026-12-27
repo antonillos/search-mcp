@@ -2,6 +2,47 @@ use std::fs;
 use std::process::Command;
 
 #[test]
+fn agent_install_targets_one_client_and_requires_a_root() {
+    let dir = tempfile::tempdir().unwrap();
+    let base = dir.path();
+    let codex = base.join("config.toml");
+    let opencode = base.join("opencode.jsonc");
+    let run = |client: &str, roots: &[&std::path::Path]| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_search-mcp"));
+        cmd.args(["agent", "install", client])
+            .env("CODEX_CONFIG", &codex)
+            .env("OPENCODE_CONFIG", &opencode)
+            .env("CODEX_SKILLS_DIR", base.join("cs"))
+            .env("OPENCODE_SKILLS_DIR", base.join("os"));
+        for root in roots {
+            cmd.arg("--root").arg(root);
+        }
+        cmd.output().unwrap().status.success()
+    };
+    assert!(!run("codex", &[]));
+    assert!(!run("codex", &[&base.join("missing")]));
+    assert!(!codex.exists());
+    assert!(run("codex", &[base]));
+    assert!(base.join("cs/search-mcp/SKILL.md").is_file());
+    assert!(!opencode.exists() && !base.join("os").exists());
+    let other = base.join("other");
+    fs::create_dir(&other).unwrap();
+    assert!(run("codex", &[&other]));
+    let saved = fs::read_to_string(&codex).unwrap();
+    assert_eq!(saved.matches("--root").count(), 2);
+    assert!(run("opencode", &[base, &other]));
+    assert!(base.join("os/search-mcp/SKILL.md").is_file());
+    assert_eq!(
+        fs::read_to_string(opencode)
+            .unwrap()
+            .matches("--root")
+            .count(),
+        2
+    );
+    assert_eq!(fs::read_to_string(codex).unwrap(), saved);
+}
+
+#[test]
 fn force_migrates_existing_registration_with_backup() {
     let dir = tempfile::tempdir().unwrap();
     let config = dir.path().join("opencode.json");
@@ -81,6 +122,17 @@ fn cli_reuses_roots_and_initializes_missing_client() {
         let empty = invoke("codex", &codex, layout, &opencode, &["--apply"]);
         assert!(!empty.status.success());
         assert!(!codex.exists() && !opencode.exists() && !skills.exists());
+        assert!(
+            Command::new(env!("CARGO_BIN_EXE_search-mcp-install"))
+                .args(["skills", "--skills-dir"])
+                .arg(&skills)
+                .arg("--apply")
+                .status()
+                .unwrap()
+                .success()
+        );
+        assert!(skills.join("search-mcp/SKILL.md").is_file());
+        assert!(!codex.exists() && !opencode.exists());
         let root = base.to_str().unwrap();
         assert!(
             invoke(
