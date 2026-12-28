@@ -1370,6 +1370,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tiktoken-rs",
+ "time",
  "toml_edit",
  "tree-sitter",
  "tree-sitter-rust",

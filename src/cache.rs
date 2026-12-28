@@ -38,6 +38,7 @@ struct Slot {
 struct State {
     generation: u64,
     building: bool,
+    built_at: Option<(String, std::time::Instant)>,
     outcome: Option<(Identity, Result<Arc<Index>, String>)>,
     active: usize,
 }
@@ -157,6 +158,7 @@ impl Cache {
             }
 
             state.building = true;
+            state.built_at = None;
             let previous = state.outcome.take();
             drop(state);
             drop(previous);
@@ -169,6 +171,12 @@ impl Cache {
                 }
             });
             state = lock(&slot.state);
+            if result.is_ok() {
+                state.built_at = time::OffsetDateTime::now_utc()
+                    .format(&time::format_description::well_known::Rfc3339)
+                    .ok()
+                    .map(|timestamp| (timestamp, std::time::Instant::now()));
+            }
             state.outcome = Some((current, result));
             state.generation = state.generation.wrapping_add(1);
             state.building = false;
@@ -220,10 +228,12 @@ impl Cache {
                     }
                 };
                 json!({"directory": key, "state": status, "cached_bytes": cached_bytes,
-                "generation": state.generation})
+                "generation": state.generation,
+                "last_built_at": state.built_at.as_ref().map(|(timestamp, _)| timestamp),
+                "index_age_seconds": state.built_at.as_ref().map(|(_, start)| start.elapsed().as_secs())})
             })
             .collect();
-        json!({
+        let mut report = json!({
             "index_capacity": self.capacity,
             "active_indexes": entries.len(),
             "memory_budget_bytes": self.budget,
@@ -232,6 +242,16 @@ impl Cache {
             "index_builds": self.builds.load(Ordering::Relaxed),
             "index_evictions": self.evictions.load(Ordering::Relaxed),
             "indexes": indexes,
-        })
+        });
+        if path.is_some() {
+            report["covered"] = json!(true);
+            let index = &report["indexes"][0];
+            let state = index["state"].as_str().unwrap_or("not_cached");
+            report["index_state"] = json!(state);
+            for field in ["generation", "last_built_at", "index_age_seconds"] {
+                report[field] = report["indexes"][0][field].clone();
+            }
+        }
+        report
     }
 }

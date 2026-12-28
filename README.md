@@ -175,6 +175,8 @@ The FFF dependency brings native git2 and LMDB dependencies. Interpret benchmark
 
 Pass the exact absolute Git checkout or linked-worktree path as `directory`. Use `search_status` with that directory to validate coverage and inspect its cached index, or omit it to inspect all cached indexes and limits. A status call does not build an index.
 
+A successful scoped status returns `covered: true` and `index_state` (`not_cached`, `pending`, `building`, `ready`, or `failed`). Outside roots, the request fails. Before the first search or after LRU eviction, `indexes` is empty and `generation` is null. Each cached entry reports its build generation, UTC `last_built_at` (RFC 3339) and `index_age_seconds` (elapsed whole seconds). The timing fields are null without a ready index. Scoped responses also expose these fields at the top level. After recent edits, retry unexpected misses once with `refresh: true`.
+
 | Tool | Required search input | Purpose |
 | --- | --- | --- |
 | `find_files` | `query` | Fuzzy filename search |

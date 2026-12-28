@@ -326,6 +326,42 @@ fn symbol_result_fits_minimum_response_budget() {
 }
 
 #[test]
+fn scoped_status_tracks_refresh_and_eviction() {
+    let root = tempfile::tempdir().unwrap();
+    let first = checkout(root.path(), "first");
+    let second = checkout(root.path(), "second");
+    let outside = tempfile::tempdir().unwrap();
+    let mut client = Client::with_flags(root.path(), &["--max-indexes", "1"]);
+    let denied = client.call("search_status", json!({"directory":outside.path()}));
+    assert_eq!(denied["result"]["isError"], true);
+
+    let args = json!({"directory":first});
+    let cold = payload(&client.call("search_status", args.clone()));
+    assert_eq!(cold["covered"], true);
+    assert_eq!(cold["index_state"], "not_cached");
+    assert_eq!(cold["indexes"], json!([]));
+    assert_eq!(cold["index_builds"], 0);
+
+    for generation in 1..=2 {
+        let options = json!({"refresh": generation == 2});
+        payload(&client.search(generation, &first, "needle", options));
+        let ready = payload(&client.call("search_status", args.clone()));
+        assert_eq!(ready["index_state"], "ready");
+        assert_eq!(ready["generation"], generation);
+        assert!(ready["last_built_at"].as_str().unwrap().ends_with('Z'));
+        assert!(ready["index_age_seconds"].is_u64());
+        assert_eq!(ready["last_built_at"], ready["indexes"][0]["last_built_at"]);
+    }
+
+    payload(&client.search(3, &second, "needle", json!({})));
+    let evicted = payload(&client.call("search_status", args));
+    assert_eq!(evicted["index_evictions"], 1);
+    assert_eq!(evicted["covered"], true);
+    assert_eq!(evicted["index_state"], "not_cached");
+    assert_eq!(evicted["last_built_at"], Value::Null);
+}
+
+#[test]
 fn multiplexes_ids_and_single_flights_one_checkout() {
     let root = tempfile::tempdir().unwrap();
     let first = checkout(root.path(), "first");
