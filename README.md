@@ -181,6 +181,9 @@ Pass the exact absolute Git checkout or linked-worktree path as `directory`. Use
 | `grep` | `literal` | One case-sensitive literal |
 | `multi_grep` | `literals` | Any of up to 32 case-sensitive literals in one scan |
 | `search_text` | `literal` | Minimal path and line results |
+| `search_symbols` | `name` | Rust syntax definitions and candidate references |
+
+`search_symbols` searches indexed `.rs` files for an exact, case-sensitive name. For example, call it with `{"directory":"/absolute/project","name":"Request","include":["src/**/*.rs"]}`. Results give a path, 1-based line and byte column, and `kind` (`definition` or `candidate_reference`). Definitions cover named items, variants and named fields; local bindings and parameters are not classified as definitions. Candidates are syntax matches, not resolved references: shadowing, imports, macros and parse errors can cause false positives or omissions. Comments and strings are excluded. Rust is the initial scope because this project is written in Rust. The usual index coverage, filters, `refresh`, limits, and 10 MiB content limit apply.
 
 ### Response modes
 

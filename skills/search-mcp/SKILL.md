@@ -1,12 +1,13 @@
 ---
 name: search-mcp
-description: Find filenames and literal text in a specific local Git checkout, including linked worktrees, with the read-only search-mcp server.
+description: Find filenames, literal text, and Rust syntax definitions and candidate references in a local Git checkout or linked worktree with search-mcp.
 ---
 
 # Search a Git checkout
 
 Pass the exact absolute checkout or linked-worktree path as `directory` on every search. Use a checkout under a configured `--root`. Call `search_status` with that directory to confirm coverage and inspect index state when starting work in a new checkout or diagnosing a rejected request. Without a directory, it reports all cached indexes and limits.
 
+- For Rust structural questions, use `search_symbols` with the exact, case-sensitive `name`, for example `{"directory":"/absolute/checkout","name":"parseOrder","include":["src/**/*.rs"]}`. It returns paths, 1-based lines and columns, and `kind: "definition"` or `"candidate_reference"`. These are syntax matches, not resolved references: inspect source to confirm scope and identity. Check `truncated`; narrow the glob or raise `limit` (maximum 100). Files over 10 MiB or unreadable are skipped. If unavailable, use `grep` for the exact name and inspect the Rust source.
 - Use `find_files` with `query` for fuzzy filename search, `grep` with `literal` for one case-sensitive literal, or `multi_grep` with `literals` for alternatives in one scan. `search_text` is a minimal literal search returning paths and line numbers.
 - Narrow `find_files`, `grep`, and `multi_grep` with checkout-relative `include` and `exclude` glob arrays. For example, use `{"directory":"/absolute/checkout","literal":"struct Request","include":["src/**/*.rs"],"exclude":["**/generated/**"],"mode":"files"}` with `grep` to locate files without retrieving lines.
 - For `grep` and `multi_grep`, use `mode: "files"` for paths, `"count"` for per-file matching line counts, `"matches"` (default) for matching lines, or `"context"` for surrounding lines. Context defaults to 2 lines on each side and accepts 0–5. Use `multi_grep` with `{"directory":"/absolute/checkout","literals":["Request","Response"],"include":["src/**/*.rs"],"mode":"count"}` for a single scan of both alternatives.

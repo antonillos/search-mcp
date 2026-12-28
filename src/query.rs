@@ -136,6 +136,8 @@ pub fn tools() -> Value {
     let mut find = common;
     find["include"] = strings.clone();
     find["exclude"] = strings.clone();
+    let mut symbols = find.clone();
+    symbols["name"] = text.clone();
     let mut grep = find.clone();
     let format = json!({"enum": ["json", "compact"], "default": "json", "description": "Compact groups matches by path as [path, rows]. Rows are [line, text, shortened] or [line, text, before, after, shortened] for context. Files are paths and counts are [path, count]."});
     find["format"] = json!({"enum": ["json", "compact"], "default": "json"});
@@ -163,6 +165,7 @@ pub fn tools() -> Value {
         tool("find_files", "Fuzzy-search indexed checkout paths. Compact format returns paths as strings.", find, json!(["directory", "query"])),
         tool("grep", "Find case-sensitive literal matches, matching files, per-file counts, or surrounding lines. Content search skips files larger than 10 MiB.", grep, json!(["directory", "literal"])),
         tool("multi_grep", "Find lines matching any of the case-sensitive literals in one scan. Content search skips files larger than 10 MiB.", multi, json!(["directory", "literals"])),
+        tool("search_symbols", "Find Rust definitions and candidate references by exact syntax name; references are not semantically resolved.", symbols, json!(["directory", "name"])),
         tool("search_status", "Show cache state and configured limits.", json!({"directory": {"type": "string"}}), json!([])),
     ]})
 }
@@ -221,6 +224,47 @@ pub fn call(
     }
 
     let filters = Filters::new(args)?;
+    if name == "search_symbols" {
+        let symbol = term(args.get("name"), "name")?;
+        let lease = cache.get(&path, refresh)?;
+        let mut parser = tree_sitter::Parser::new();
+        parser
+            .set_language(&tree_sitter_rust::LANGUAGE.into())
+            .map_err(|error| error.to_string())?;
+        let mut last_path = String::new();
+        lease
+            .index()
+            .visit_matches(&[symbol], 0, 1, |relative, _, _, _, _| {
+                if relative == last_path || !relative.ends_with(".rs") || !filters.accepts(relative)
+                {
+                    return true;
+                }
+                last_path.clear();
+                last_path.push_str(relative);
+                let Ok(file) = path.join(relative).canonicalize() else {
+                    return true;
+                };
+                if !file.starts_with(&path) || !file.is_file() {
+                    return true;
+                }
+                if file
+                    .metadata()
+                    .map_or(true, |metadata| metadata.len() > 10 * 1024 * 1024)
+                {
+                    return true;
+                }
+                let Ok(source) = std::fs::read_to_string(file) else {
+                    return true;
+                };
+                if source.len() > 10 * 1024 * 1024 {
+                    return true;
+                }
+                visit_symbols(&mut parser, &source, symbol, relative, &mut results)
+            })?;
+        let mut value = results.finish(false);
+        value["warning"] = json!("Syntax only. Files over 10 MiB or unreadable are skipped.");
+        return Ok(value);
+    }
     if name == "find_files" {
         let query = term(args.get("query"), "query")?;
         cache
@@ -320,6 +364,73 @@ pub fn call(
     Ok(results.finish(name != "find_files"))
 }
 
+fn visit_symbols(
+    parser: &mut tree_sitter::Parser,
+    source: &str,
+    symbol: &str,
+    relative: &str,
+    results: &mut Results,
+) -> bool {
+    let Some(tree) = parser.parse(source, None) else {
+        return true;
+    };
+    let mut cursor = tree.walk();
+    loop {
+        let node = cursor.node();
+        let skip = matches!(
+            node.kind(),
+            "line_comment"
+                | "block_comment"
+                | "string_literal"
+                | "raw_string_literal"
+                | "char_literal"
+        );
+        if !skip
+            && matches!(
+                node.kind(),
+                "identifier" | "type_identifier" | "field_identifier"
+            )
+            && node.utf8_text(source.as_bytes()).ok() == Some(symbol)
+        {
+            let definition = node.parent().is_some_and(|parent| {
+                matches!(
+                    parent.kind(),
+                    "function_item"
+                        | "function_signature_item"
+                        | "struct_item"
+                        | "enum_item"
+                        | "union_item"
+                        | "trait_item"
+                        | "type_item"
+                        | "const_item"
+                        | "static_item"
+                        | "mod_item"
+                        | "macro_definition"
+                        | "enum_variant"
+                        | "field_declaration"
+                ) && parent.child_by_field_name("name") == Some(node)
+            });
+            let item = json!({"path": relative, "line": node.start_position().row + 1,
+                "column": node.start_position().column + 1,
+                "kind": if definition { "definition" } else { "candidate_reference" }});
+            if !results.push(item) {
+                return false;
+            }
+        }
+        if !skip && cursor.goto_first_child() {
+            continue;
+        }
+        loop {
+            if cursor.goto_next_sibling() {
+                break;
+            }
+            if !cursor.goto_parent() {
+                return true;
+            }
+        }
+    }
+}
+
 fn grouped(
     index: &search_mcp::Index,
     literals: &[&str],
@@ -380,6 +491,14 @@ fn validate_keys(name: &str, args: &Value) -> Result<(), String> {
     let args = args.as_object().ok_or("arguments must be an object")?;
     let allowed: &[&str] = match name {
         "search_status" => &["directory"],
+        "search_symbols" => &[
+            "directory",
+            "name",
+            "limit",
+            "refresh",
+            "include",
+            "exclude",
+        ],
         "search_text" => &["directory", "literal", "limit", "refresh"],
         "find_files" => &[
             "directory",
@@ -423,7 +542,7 @@ fn validate_keys(name: &str, args: &Value) -> Result<(), String> {
 pub fn known(name: &str) -> bool {
     matches!(
         name,
-        "search_text" | "find_files" | "grep" | "multi_grep" | "search_status"
+        "search_text" | "find_files" | "grep" | "multi_grep" | "search_symbols" | "search_status"
     )
 }
 
@@ -470,4 +589,59 @@ fn integer(
         .and_then(|value| usize::try_from(value).ok())
         .filter(|value| (min..=max).contains(value))
         .ok_or_else(|| format!("{key} must be an integer between {min} and {max}"))
+}
+
+#[cfg(test)]
+mod symbol_tests {
+    use super::*;
+
+    #[test]
+    fn traverses_rust_syntax_and_respects_limits() {
+        let mut parser = tree_sitter::Parser::new();
+        parser
+            .set_language(&tree_sitter_rust::LANGUAGE.into())
+            .unwrap();
+        let source =
+            "struct Name { Name: Name }\nfn Name() { Name(); let s = \"Name\"; }\n// Name\n";
+        let mut results = Results::new(20, 4096, false);
+        assert!(visit_symbols(
+            &mut parser,
+            source,
+            "Name",
+            "a.rs",
+            &mut results
+        ));
+        assert_eq!(
+            results
+                .items
+                .iter()
+                .map(|item| item["kind"].as_str().unwrap())
+                .collect::<Vec<_>>(),
+            [
+                "definition",
+                "definition",
+                "candidate_reference",
+                "definition",
+                "candidate_reference"
+            ]
+        );
+        let mut limited = Results::new(1, 4096, false);
+        assert!(!visit_symbols(
+            &mut parser,
+            source,
+            "Name",
+            "a.rs",
+            &mut limited
+        ));
+        assert!(limited.truncated);
+        let mut none = Results::new(20, 4096, false);
+        assert!(visit_symbols(
+            &mut parser,
+            source,
+            "Names",
+            "a.rs",
+            &mut none
+        ));
+        assert!(none.items.is_empty());
+    }
 }

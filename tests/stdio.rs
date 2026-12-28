@@ -250,6 +250,82 @@ fn compact_format_preserves_rows_context_counts_and_limits() {
 }
 
 #[test]
+fn rust_symbols_distinguish_definitions_and_candidate_references() {
+    let root = tempfile::tempdir().unwrap();
+    let path = checkout(root.path(), "project");
+    std::fs::write(
+        path.join("a.rs"),
+        "struct Widget;\nfn Widget() {}\nfn run() { Widget(); let s = \"Widget\"; }\n// Widget\n",
+    )
+    .unwrap();
+    std::fs::write(path.join("b.rs"), "fn run() { Widget(); }\n").unwrap();
+    std::fs::write(path.join("other.txt"), "Widget\n").unwrap();
+    let mut client = Client::new(root.path());
+    let args = json!({"directory":path,"name":"Widget","include":["a.rs"]});
+    let result = payload(&client.call("search_symbols", args.clone()));
+    assert_eq!(
+        result["results"],
+        json!([
+            {"path":"a.rs","line":1,"column":8,"kind":"definition"},
+            {"path":"a.rs","line":2,"column":4,"kind":"definition"},
+            {"path":"a.rs","line":3,"column":12,"kind":"candidate_reference"}
+        ])
+    );
+    assert_eq!(result["truncated"], false);
+    let mut small = Client::with_flags(root.path(), &["--max-response-bytes", "512"]);
+    small.send(call_request(
+        10,
+        "search_symbols",
+        json!({"directory":path,"name":"Widget","limit":100}),
+    ));
+    let (response, bytes) = small.receive();
+    assert!(bytes <= 512);
+    assert_eq!(payload(&response)["truncated"], true);
+    let limited = payload(&client.call(
+        "search_symbols",
+        json!({"directory":path,"name":"Widget","limit":1}),
+    ));
+    assert_eq!(limited["truncated"], true);
+    assert_eq!(limited["results"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        client.call("search_symbols", json!({"directory":path,"name":""}))["result"]["isError"],
+        true
+    );
+    std::fs::write(path.join("a.rs"), "fn new_name() {}\n").unwrap();
+    let refreshed = payload(&client.call(
+        "search_symbols",
+        json!({"directory":path,"name":"Widget","include":["a.rs"],"refresh":true}),
+    ));
+    assert_eq!(refreshed["results"], json!([]));
+}
+
+#[test]
+fn symbol_result_fits_minimum_response_budget() {
+    let root = tempfile::tempdir().unwrap();
+    let path = checkout(root.path(), "project");
+    let (filename, expected) = (1..=250)
+        .find_map(|length| {
+            let filename = format!("{}.rs", "a".repeat(length));
+            let item = json!({"path":filename,"line":1,"column":4,"kind":"definition"});
+            (serde_json::to_string(&item.to_string()).unwrap().len() == 255)
+                .then_some((filename, item))
+        })
+        .unwrap();
+    std::fs::write(path.join(filename), "fn target() {}\n").unwrap();
+    let mut client = Client::with_flags(root.path(), &["--max-response-bytes", "512"]);
+    client.send(call_request(
+        10,
+        "search_symbols",
+        json!({"directory":path,"name":"target"}),
+    ));
+    let (response, bytes) = client.receive();
+    assert!(bytes <= 512);
+    let response = payload(&response);
+    assert_eq!(response["results"], json!([expected]));
+    assert_eq!(response["truncated"], false);
+}
+
+#[test]
 fn multiplexes_ids_and_single_flights_one_checkout() {
     let root = tempfile::tempdir().unwrap();
     let first = checkout(root.path(), "first");
@@ -316,7 +392,7 @@ fn enforces_response_and_index_admission_budgets() {
         &["--max-response-bytes", "1024", "--max-indexes", "1"],
     );
     let list = client.request(json!({"jsonrpc":"2.0","id":100,"method":"tools/list"}));
-    assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 5);
+    assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 6);
     client.send(call_request(
         1,
         "grep",
