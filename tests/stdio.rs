@@ -3,6 +3,27 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
+#[test]
+fn prints_version_without_root() {
+    for flag in ["--version", "-V"] {
+        let output = Command::new(env!("CARGO_BIN_EXE_search-mcp"))
+            .arg(flag)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout).trim(),
+            concat!(
+                "search-mcp ",
+                env!("CARGO_PKG_VERSION"),
+                " (",
+                env!("SEARCH_MCP_BUILD_DATE"),
+                ")"
+            )
+        );
+    }
+}
+
 struct Client {
     child: Child,
     input: ChildStdin,

@@ -55,6 +55,8 @@ An author renames `parseOrder` to `decodeOrder` while a reviewer checks the orig
 
 This installs both binaries and both skills. Add `~/.local/bin` to your `PATH` if needed.
 
+`search-mcp --version` (or `-V`) prints the package version and UTC build time as `search-mcp 0.1.0 (YYYY.MM.DD.HH.MM)` without requiring `--root`.
+
 **2. Register your client** from a trusted checkout, then reload it.
 
 | Client | Command |

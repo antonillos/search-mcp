@@ -252,8 +252,18 @@ fn read_requests(
 }
 
 fn main() -> io::Result<()> {
-    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("agent")) {
-        return agent::run();
+    let command = std::env::args_os().nth(1);
+    match command.as_deref().and_then(|s| s.to_str()) {
+        Some("--version" | "-V") => {
+            println!(
+                "search-mcp {} ({})",
+                env!("CARGO_PKG_VERSION"),
+                env!("SEARCH_MCP_BUILD_DATE")
+            );
+            return Ok(());
+        }
+        Some("agent") => return agent::run(),
+        _ => {}
     }
     let config =
         Config::parse().map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?;
