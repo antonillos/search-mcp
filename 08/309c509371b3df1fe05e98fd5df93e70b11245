@@ -1,0 +1,27 @@
+Cargo.toml
+  s_0c3779ba964363::t_424e1b4ef42966 17-19
+README.md
+  s_0c3779ba964363::t_923644fe1c1f6b 58-59
+build.rs
+  s_0c3779ba964363::t_f4fadc7241a3e6 1-11
+src/main.rs
+  s_0c3779ba964363::t_e8a7cb0a27ac7e 255-266
+tests/stdio.rs
+  s_0c3779ba964363::t_fbdc82667ea521 6-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "08309c509371b3df1fe05e98fd5df93e70b11245",
+  "prompts": {},
+  "sessions": {
+    "s_0c3779ba964363": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c326-868f-7813-b817-3b0f4ca4ec4e",
+        "model": "unknown"
+      },
+      "human_author": "antonillos <305277+antonillos@users.noreply.github.com>"
+    }
+  }
+}
