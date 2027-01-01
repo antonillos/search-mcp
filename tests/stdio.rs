@@ -408,6 +408,18 @@ fn multiplexes_ids_and_single_flights_one_checkout() {
     ids.sort_unstable();
     assert_eq!(ids, [1, 2, 3, 4]);
     let status = payload(&client.call("search_status", json!({})));
+    let identity = &status["runtimeIdentity"];
+    assert_eq!(identity["version"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(
+        identity["revision"].as_str(),
+        option_env!("SEARCH_MCP_REVISION")
+    );
+    assert_eq!(
+        identity["skillsFingerprint"],
+        env!("SEARCH_MCP_SKILLS_FINGERPRINT")
+    );
+    assert_eq!(identity["skillsFingerprint"].as_str().unwrap().len(), 64);
+    assert_eq!(identity["capabilitiesVersion"], 1);
     assert_eq!(status["index_builds"], 2);
     assert_eq!(status["active_indexes"], 2);
 }

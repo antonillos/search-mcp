@@ -186,6 +186,12 @@ pub fn call(
         let mut status = cache.status(path.as_deref());
         status["max_response_bytes"] = json!(response_bytes);
         status["workers"] = json!(workers);
+        status["runtimeIdentity"] = json!({
+            "version": env!("CARGO_PKG_VERSION"),
+            "revision": option_env!("SEARCH_MCP_REVISION"),
+            "skillsFingerprint": env!("SEARCH_MCP_SKILLS_FINGERPRINT"),
+            "capabilitiesVersion": 1
+        });
         return Ok(status);
     }
 

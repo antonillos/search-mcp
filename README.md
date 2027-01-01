@@ -4,6 +4,8 @@
 
 <h1 align="center">search-mcp</h1>
 
+`search_status` includes `runtimeIdentity`: package version, build-time Git revision (null outside the exact checkout), SHA-256 fingerprint of the shipped skill, and capabilities version 1.
+
 <p align="center">
   Search local code from Codex or OpenCode.<br>
   Pick a Git worktree and get paths, counts, matching lines or context.
