@@ -160,14 +160,46 @@ pub fn tools() -> Value {
             "inputSchema": {"type": "object", "properties": properties, "required": required, "additionalProperties": false}
         })
     };
-    json!({"tools": [
-        tool("search_text", "Search an indexed directory for literal text.", legacy, json!(["directory", "literal"])),
-        tool("find_files", "Fuzzy-search indexed checkout paths. Compact format returns paths as strings.", find, json!(["directory", "query"])),
-        tool("grep", "Find case-sensitive literal matches, matching files, per-file counts, or surrounding lines. Content search skips files larger than 10 MiB.", grep, json!(["directory", "literal"])),
-        tool("multi_grep", "Find lines matching any of the case-sensitive literals in one scan. Content search skips files larger than 10 MiB.", multi, json!(["directory", "literals"])),
-        tool("search_symbols", "Find Rust definitions and candidate references by exact syntax name; references are not semantically resolved.", symbols, json!(["directory", "name"])),
-        tool("search_status", "Show cache state and configured limits.", json!({"directory": {"type": "string"}}), json!([])),
-    ]})
+    let mut tools = vec![
+        tool(
+            "search_text",
+            "Search an indexed directory for literal text.",
+            legacy,
+            json!(["directory", "literal"]),
+        ),
+        tool(
+            "find_files",
+            "Fuzzy-search indexed checkout paths. Compact format returns paths as strings.",
+            find,
+            json!(["directory", "query"]),
+        ),
+        tool(
+            "grep",
+            "Find case-sensitive literal matches, matching files, per-file counts, or surrounding lines. Content search skips files larger than 10 MiB.",
+            grep,
+            json!(["directory", "literal"]),
+        ),
+        tool(
+            "multi_grep",
+            "Find lines matching any of the case-sensitive literals in one scan. Content search skips files larger than 10 MiB.",
+            multi,
+            json!(["directory", "literals"]),
+        ),
+        tool(
+            "search_symbols",
+            "Find Rust definitions and candidate references by exact syntax name; references are not semantically resolved.",
+            symbols,
+            json!(["directory", "name"]),
+        ),
+        tool(
+            "search_status",
+            "Show cache state and configured limits.",
+            json!({"directory": {"type": "string"}}),
+            json!([]),
+        ),
+    ];
+    tools.extend(crate::review::tools());
+    json!({"tools": tools})
 }
 
 pub fn call(
@@ -177,6 +209,9 @@ pub fn call(
     response_bytes: usize,
     workers: usize,
 ) -> Result<Value, String> {
+    if crate::review::known(name) {
+        return crate::review::call(cache, name, args, response_bytes);
+    }
     validate_keys(name, args)?;
     if name == "search_status" {
         let path = args
@@ -190,7 +225,7 @@ pub fn call(
             "version": env!("CARGO_PKG_VERSION"),
             "revision": option_env!("SEARCH_MCP_REVISION"),
             "skillsFingerprint": env!("SEARCH_MCP_SKILLS_FINGERPRINT"),
-            "capabilitiesVersion": 1
+            "capabilitiesVersion": 3
         });
         return Ok(status);
     }
@@ -546,10 +581,16 @@ fn validate_keys(name: &str, args: &Value) -> Result<(), String> {
 }
 
 pub fn known(name: &str) -> bool {
-    matches!(
-        name,
-        "search_text" | "find_files" | "grep" | "multi_grep" | "search_symbols" | "search_status"
-    )
+    crate::review::known(name)
+        || matches!(
+            name,
+            "search_text"
+                | "find_files"
+                | "grep"
+                | "multi_grep"
+                | "search_symbols"
+                | "search_status"
+        )
 }
 
 fn snippet<'a>(text: &'a str, match_start: usize, shortened: &mut bool) -> &'a str {

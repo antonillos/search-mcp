@@ -1,6 +1,9 @@
 mod agent;
 mod cache;
 mod query;
+mod review;
+mod review_fields;
+mod review_rules;
 
 use cache::Cache;
 use serde_json::{Value, json};
@@ -9,6 +12,9 @@ use std::path::PathBuf;
 use std::sync::{Mutex, mpsc};
 
 const MAX_REQUEST_BYTES: u64 = 256 * 1024;
+// A single manifest may need hundreds of structured attestations. Never
+// enqueue oversized documents: the normal worker queue stays bounded.
+const MAX_COVERAGE_BYTES: u64 = 2 * 1024 * 1024;
 const MIN_METADATA_BYTES: usize = 32 * 1024;
 
 struct Config {
@@ -209,12 +215,12 @@ fn read_requests(
         line.clear();
         let bytes = stdin
             .by_ref()
-            .take(MAX_REQUEST_BYTES)
+            .take(MAX_COVERAGE_BYTES)
             .read_until(b'\n', &mut line)?;
         if bytes == 0 {
             return Ok(());
         }
-        if bytes as u64 == MAX_REQUEST_BYTES && line.last() != Some(&b'\n') {
+        if bytes as u64 == MAX_COVERAGE_BYTES && line.last() != Some(&b'\n') {
             stdin.skip_until(b'\n')?;
             write_response(
                 stdout,
@@ -233,6 +239,17 @@ fn read_requests(
         };
         let method = request["method"].as_str();
         let tool = request["params"]["name"].as_str();
+        if bytes as u64 > MAX_REQUEST_BYTES {
+            let response = if method == Some("tools/call") && tool == Some("review_coverage") {
+                server.request(request)
+            } else {
+                Some(error(Value::Null, -32700, "Request exceeds maximum size"))
+            };
+            if let Some(response) = response {
+                write_response(stdout, response, server.response_bytes)?;
+            }
+            continue;
+        }
         if request.get("id").is_some()
             && method == Some("tools/call")
             && tool != Some("search_status")

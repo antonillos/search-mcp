@@ -4,7 +4,7 @@
 
 <h1 align="center">search-mcp</h1>
 
-`search_status` includes `runtimeIdentity`: package version, build-time Git revision (null outside the exact checkout), SHA-256 fingerprint of the shipped skill, and capabilities version 1.
+`search_status` includes `runtimeIdentity`: package version, build-time Git revision (null outside the exact checkout), SHA-256 fingerprint of the shipped skill, and capabilities version 3.
 
 <p align="center">
   Search local code from Codex or OpenCode.<br>
@@ -231,6 +231,28 @@ Supply `--root` more than once to allow multiple parent directories. The server 
 ```
 
 </details>
+
+### Review benchmark
+
+Run the locked integration test `replay_review_sessions` via Cargo MCP. The fixture in `tests/stdio/review_sessions.json` stores anonymous parent-session counters and synthetic Java fragments. The original window covers selection, historical references, owner merges, retry outcomes and batch scaling. The follow-up covers malformed data, narrowing, lease expiry and predicate assertions. The test scans each group in two orders, checks rule and line evidence and linked probes, and rejects matches on negative controls. Historical elapsed time includes idle time. These counters describe the observations and do not estimate speedup, model accuracy or new defect counts. No private source, session IDs or conversation text are required for replay.
+
+The false-CLEAN replay models the latest review window with 46 production files, 21 tests and 6 resources. Its 366 visible circular attestations are a lower bound from complete rows in the captured responses. One response was clipped. The replay uses synthetic sources, exercises a single oversized selector and a downstream validator in a different file, follows cursors, and checks that reused IDs and cloned evidence cannot clear the review.
+
+### Review coverage tools
+
+The review scan accepts 512 paths, 256 KiB per file, 16 MiB total and at most 4,096 scenarios. The stdio input ceiling is 2 MiB for `review_coverage` and 256 KiB for other requests. Pass optional `review_mode` (`independent`, `assisted` or `reused`, default `assisted`) as a caller attestation. Validate all returned gaps and links before issuing a verdict. The server verifies structural evidence, not the truth of a supplied observation. A candidate with a `downstream` location identifies a possible selector/validator conflict, not a confirmed defect.
+
+The review operations require an absolute authorized checkout, `scope` (`paths` or `branch`) and `depth` (`standard` or `exhaustive`). Discover version 3 with `tools/list` and `search_status.runtimeIdentity.capabilitiesVersion`. Use one complete pinned input across `review_inventory`, `review_risk_patterns`, `review_scenarios` and `review_coverage`, including changed tests and resources and relevant unchanged consumers.
+
+For branch scope, independently collect and verify the full Git inventory and supply `manifest: {complete, paths, removed_paths, base, head, file_count}`. Include rename destinations in current paths and deletes and rename sources in removed paths. `base` and `head` are full same-width lowercase Git OIDs; `file_count` counts unique current and removed paths. The server cannot verify Git completeness. Legacy manifests can be scanned but cannot establish CLEAN. Explicit `paths` scope also cannot establish a global CLEAN.
+
+Identify candidates independently, investigate actual source, downstream behavior and test proof, then aggregate. Match fingerprints across operations. Each operation accepts `cursor`; repeat the same full request with `cursor: next_cursor` until the terminal cursor, collecting rows and gaps from every page. Paginate outputs only: never narrow or split the input to evade a budget. `truncated` indicates a hard scan or response failure, not ordinary pagination. Restart if source or the cursor becomes stale.
+
+Pass the returned `fingerprint` and `examined` rows to `review_coverage`. Each row contains a scenario `id` and structured `evidence`: `source: {path, line}`, `observation`, `input`, `expected`, `observed`, `disposition` (`refuted`, `finding` or `inconclusive`), and `rationale`. Supply `corroboration: {path, line}` for cross-stage refutations at the exact downstream location. Cite observations and test proof, not scenario or alert IDs; do not mass self-attest. Reconcile all gaps and statuses: no evidence, unresolved budget, unsupported records or `UNPROVEN` is never CLEAN. A tool receipt is assisted evidence, not independent review; distinguish independent, assisted and reused work and do not upgrade it. These heuristics do not prove semantic correctness.
+
+Set the required evidence boolean `variants_complete` to true only when each relevant variant is resolved by specific source or execution evidence. A missing field, explicit null and malformed type may follow different paths. With false, a refutation counts as inconclusive. Keep findings visible. Reclassify an unresolved case only with new evidence or a documented correction to the original reasoning. A passing suite or a previous full-branch receipt alone cannot establish coverage of a staged change.
+
+When tools are unavailable or paths unsupported or truncated, or for remote review, inspect the complete Git manifest and exact-revision source via authorized reads. Read deletes and rename sources at the verified base. Record evidence and unresolved gaps, and recheck the revision and checkout state before handoff.
 
 ## Scope and limitations
 

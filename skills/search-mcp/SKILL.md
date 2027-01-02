@@ -5,6 +5,19 @@ description: Find filenames, literal text, and Rust syntax definitions and candi
 
 # Search a Git checkout
 
+## Review current source
+
+Discover the version 3 `review_inventory`, `review_risk_patterns`, `review_scenarios` and `review_coverage` operations with `tools/list`. Pass the same absolute `directory`, `scope`, `depth` and full pinned input to each. Include changed tests and resources and relevant unchanged consumers. For `paths`, supply exact checkout-relative names; paths scope cannot establish a global CLEAN. For `branch`, supply `manifest: {complete, paths, removed_paths, base, head, file_count}` from an independently verified complete Git inventory. Include rename destinations in current paths and deletes and rename sources in removed paths. `base` and `head` are full same-width lowercase Git OIDs; `file_count` counts unique current and removed paths. The server cannot verify Git completeness; revalidate it and the checkout state independently.
+
+1. Independently identify candidates, then investigate source, consumers and test proof before aggregating results. Match fingerprints across operations. Repeat the identical full request with `cursor: next_cursor` until the terminal cursor, collecting all rows and gaps. Paginate outputs only; never narrow or split the manifest to evade budgets. `truncated` indicates a hard scan or response failure, not ordinary pagination. Restart on stale cursor or changed source.
+2. Declare `review_mode` (`independent`, `assisted`, or `reused`, default `assisted`). Pass the current `fingerprint` and `examined` rows to `review_coverage`. Each row has a scenario `id` and structured `evidence` with `source: {path, line}`, `observation`, `input`, `expected`, `observed`, `disposition` (`refuted`, `finding` or `inconclusive`) and `rationale`. Supply `corroboration: {path, line}` for cross-stage refutations at the exact downstream location. Cite actual observations and test proof, not scenario or alert IDs. Do not mass self-attest.
+
+Set the required evidence boolean `variants_complete` to true only when each relevant variant is resolved by specific source or execution evidence. A missing field, explicit null and malformed type may follow different paths. With false, a refutation counts as inconclusive. Keep findings visible. Reclassify an unresolved case only with new evidence or a documented correction to the original reasoning. A passing suite or a previous full-branch receipt alone cannot establish coverage of a staged change.
+3. Reconcile all statuses and gaps. No evidence, unresolved budget, unsupported records or `UNPROVEN` is never CLEAN. A receipt is assisted evidence and cannot be upgraded to independent; distinguish independent, assisted and reused work. The tools do not establish exhaustive semantic review.
+4. For missing tools, unsupported or truncated paths, and remote reviews, inspect the complete Git manifest and exact-revision source through authorized reads. Use the verified base for removed paths and rename sources. Record manual evidence and unresolved gaps; recheck the revision and checkout state before handoff.
+
+## Search operations
+
 Pass the exact absolute checkout or linked-worktree path as `directory` on every search. Use a checkout under a configured `--root`. Call `search_status` with that directory to confirm coverage and inspect index state when starting work in a new checkout or diagnosing a rejected request. Without a directory, it reports all cached indexes and limits.
 
 - A successful `search_status` with `directory` confirms coverage. `indexes: []` means no index is cached for that checkout, including before the first search or after LRU eviction (`index_state: "not_cached"`).

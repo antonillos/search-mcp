@@ -1,3 +1,9 @@
+#[path = "stdio/review_benchmark.rs"]
+mod review_benchmark;
+#[cfg(unix)]
+#[path = "stdio/review_protocol.rs"]
+mod review_protocol;
+
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
@@ -419,7 +425,7 @@ fn multiplexes_ids_and_single_flights_one_checkout() {
         env!("SEARCH_MCP_SKILLS_FINGERPRINT")
     );
     assert_eq!(identity["skillsFingerprint"].as_str().unwrap().len(), 64);
-    assert_eq!(identity["capabilitiesVersion"], 1);
+    assert_eq!(identity["capabilitiesVersion"], 3);
     assert_eq!(status["index_builds"], 2);
     assert_eq!(status["active_indexes"], 2);
 }
@@ -461,7 +467,7 @@ fn enforces_response_and_index_admission_budgets() {
         &["--max-response-bytes", "1024", "--max-indexes", "1"],
     );
     let list = client.request(json!({"jsonrpc":"2.0","id":100,"method":"tools/list"}));
-    assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 6);
+    assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 10);
     client.send(call_request(
         1,
         "grep",

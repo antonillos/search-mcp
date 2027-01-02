@@ -1,0 +1,121 @@
+{
+  "schema_version": 2,
+  "false_clean": {
+    "production": 46,
+    "tests": 21,
+    "resources": 6,
+    "single_file_budget_failures": 1,
+    "visible_circular_rows": 366,
+    "visible_unproven_pairs": 13,
+    "store_before": 22,
+    "store_after": 34,
+    "blocked_groups": 3,
+    "reused_alert_id": 4
+  },
+  "windows": [
+    {
+      "window": "original",
+      "messages": 1399,
+      "elapsed_ms": 119860437,
+      "tool_calls": 1101,
+      "tool_errors": 31,
+      "dispatch_blocks": 12,
+      "signer_calls": 29,
+      "agent_calls": 67,
+      "pr_review_loads": 2
+    },
+    {
+      "window": "follow_up",
+      "messages": 409,
+      "elapsed_ms": 6404465,
+      "tool_calls": 360,
+      "tool_errors": 7,
+      "dispatch_blocks": 5,
+      "signer_calls": 10,
+      "agent_calls": 17,
+      "pr_review_loads": 2
+    }
+  ],
+  "cases": [
+    {
+      "window": "original",
+      "path": "Selector.java",
+      "source": "boolean isPending(Document item) {\n  return item.get(\"lastVersion\") == null;\n}",
+      "rule": "selection-transform-validation",
+      "line": 2
+    },
+    {
+      "window": "original",
+      "path": "Validator.java",
+      "source": "boolean valid(Document item) {\n  return item.get(LAST_VERSION) instanceof Number;\n}",
+      "rule": "selection-transform-validation",
+      "line": 2
+    },
+    {
+      "window": "original",
+      "path": "Retry.java",
+      "source": "void retryCommit() {\n  if (result == UNKNOWN) retry();\n}",
+      "rule": "retry-outcome",
+      "line": 2
+    },
+    {
+      "window": "original",
+      "path": "Relations.java",
+      "source": "void plan() {\n  history.forEach(reference -> visit(reference));\n}",
+      "rule": "historical-reference",
+      "line": 2
+    },
+    {
+      "window": "original",
+      "path": "Owners.java",
+      "source": "void plan() {\n  owners.merge(key, value, this::first);\n}",
+      "rule": "map-first-fallback",
+      "line": 2
+    },
+    {
+      "window": "original",
+      "path": "Batch.java",
+      "source": "void processBatch() {\n  long total = items.count();\n}",
+      "rule": "batch-scaling",
+      "line": 1
+    },
+    {
+      "window": "follow_up",
+      "path": "Origin.java",
+      "source": "void infer(Document source) {\n  Object related = source.get(\"related\");\n}",
+      "rule": "bson-null-absent",
+      "line": 2
+    },
+    {
+      "window": "follow_up",
+      "path": "StoredVersion.java",
+      "source": "int version(Number stored) {\n  return stored.intValue();\n}",
+      "rule": "number-narrowing",
+      "line": 2
+    },
+    {
+      "window": "follow_up",
+      "path": "Release.java",
+      "source": "boolean finish(Worker worker) {\n  return worker.leaseExpired();\n}",
+      "rule": "lease-fencing",
+      "line": 2
+    },
+    {
+      "window": "follow_up",
+      "path": "GuardTest.java",
+      "source": "void checksGuard() {\n  assertThat(query)\n      .containsKey(\"$expr\");\n}",
+      "rule": "existence-only-assertion",
+      "line": 2
+    }
+  ],
+  "controls": [
+    {
+      "path": "Comment.java",
+      "source": "// worker.leaseExpired();\nString text = \"assertThat(query).containsKey(key)\";"
+    },
+    {
+      "path": "Exact.java",
+      "source": "int value(BigDecimal input) { return input.intValueExact(); }"
+    }
+  ]
+}
