@@ -1,6 +1,11 @@
 use crate::{cache::Cache, review_fields, review_rules};
 
 mod coverage;
+mod finalize;
+mod packet;
+mod proofs;
+mod reconciliation;
+mod session;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -16,7 +21,15 @@ const MAX_ROWS: usize = 4096;
 pub fn known(name: &str) -> bool {
     matches!(
         name,
-        "review_inventory" | "review_risk_patterns" | "review_scenarios" | "review_coverage"
+        "review_inventory"
+            | "review_risk_patterns"
+            | "review_scenarios"
+            | "review_coverage"
+            | "review_finalize"
+            | "review_start"
+            | "review_next"
+            | "review_record"
+            | "review_finish"
     )
 }
 
@@ -44,22 +57,29 @@ pub fn tools() -> Vec<Value> {
     });
     let mut coverage = common.clone();
     coverage::configure(&mut coverage);
+    let mut finalize = coverage.clone();
+    finalize::configure(&mut finalize);
+    let sessions = session::tools(&finalize);
     [
         ("review_inventory", "Inventory exact current checkout paths supplied by the caller.", common.clone()),
         ("review_risk_patterns", "Find heuristic risk evidence within the exact review inventory.", common.clone()),
         ("review_scenarios", "List scenarios tied to current risk evidence and selected depth.", common),
         ("review_coverage", "Recheck the current fingerprint and report evidence-backed scenario coverage.", coverage),
+        ("review_finalize", "Recompute coverage and reconcile pinned review evidence before a branch verdict.", finalize),
     ].into_iter().map(|(name, description, properties)| {
         let mut required = vec!["directory", "scope", "depth"];
-        if name == "review_coverage" {
+        if matches!(name, "review_coverage" | "review_finalize") {
             required.extend_from_slice(coverage::REQUIRED);
+        }
+        if name == "review_finalize" {
+            required.extend_from_slice(finalize::REQUIRED);
         }
         json!({
             "name": name,
             "description": description,
             "inputSchema": {"type": "object", "properties": properties, "required": required, "additionalProperties": false}
         })
-    }).collect()
+    }).chain(sessions).collect()
 }
 
 fn stable_id(fields: &[&[u8]]) -> String {
@@ -206,7 +226,9 @@ impl<'a> Selection<'a> {
         let common = ["directory", "scope", "depth", "paths", "manifest", "cursor"];
         if object.keys().any(|key| {
             !common.contains(&key.as_str())
-                && (name != "review_coverage" || !coverage::ARGUMENTS.contains(&key.as_str()))
+                && !(matches!(name, "review_coverage" | "review_finalize")
+                    && coverage::ARGUMENTS.contains(&key.as_str()))
+                && !(name == "review_finalize" && finalize::REQUIRED.contains(&key.as_str()))
         }) {
             return Err("unknown review argument".into());
         }
@@ -295,9 +317,22 @@ impl Review {
             review.truncated = true;
             return Ok(review);
         }
-        let Ok(lease) = cache.get(root, true) else {
-            review.gaps.push(json!({"reason": "index_unavailable"}));
-            return Ok(review);
+        let lease = match cache.get(root, true) {
+            Ok(lease) => lease,
+            Err(error) => {
+                // Classify failures without exposing paths or subprocess diagnostics.
+                let cause = match error.as_str() {
+                    e if e.starts_with("checkout exceeds the per-index") => "metadata_budget",
+                    e if e.starts_with("cannot estimate checkout") => "checkout_walk",
+                    e if e.starts_with("all index slots") => "slots_busy",
+                    e if e.starts_with("checkout changed") => "checkout_changed",
+                    _ => "index_build",
+                };
+                review
+                    .gaps
+                    .push(json!({"reason": "index_unavailable", "cause": cause}));
+                return Ok(review);
+            }
         };
         let mut hashes = Vec::new();
         let mut budget = MAX_TOTAL_BYTES;
@@ -379,6 +414,13 @@ impl Review {
             .filter(|(path, _)| path.ends_with(".java"))
             .map(|(path, (_, source))| (*path, source.as_str()))
             .collect();
+        let (flows, flows_truncated) = review_rules::compare_flows(&inputs, MAX_ROWS + 1);
+        if flows_truncated {
+            review.truncated = true;
+            review
+                .gaps
+                .push(json!({"reason": "flow_scan_budget_exceeded"}));
+        }
         let conflicts = if risks.len() <= MAX_ROWS {
             for risk in review_fields::compare(&inputs) {
                 risks.insert(risk);
@@ -393,14 +435,19 @@ impl Review {
         let local = risks
             .into_iter()
             .map(|(path, line, rule)| (path, line, rule, None));
-        let conflicts =
-            conflicts
-                .into_iter()
-                .map(|(path, line, rule, downstream_path, downstream_line)| {
-                    (path, line, rule, Some((downstream_path, downstream_line)))
-                });
+        let linked = flows.into_iter().chain(conflicts).map(
+            |(path, line, rule, downstream_path, downstream_line)| {
+                let distinct = path != downstream_path || line != downstream_line;
+                (
+                    path,
+                    line,
+                    rule,
+                    distinct.then_some((downstream_path, downstream_line)),
+                )
+            },
+        );
         let mut covered = BTreeSet::new();
-        for (path, line, rule, downstream) in local.chain(conflicts) {
+        for (path, line, rule, downstream) in linked.chain(local) {
             let (hash, _) = &contents[path.as_str()];
             if !review.add_risk(
                 &path,
@@ -441,7 +488,7 @@ impl Review {
         let gaps = json!(review.gaps).to_string();
         let complete = [u8::from(selection.complete)];
         let mut fields = vec![
-            b"review-v3".as_slice(),
+            b"review-v6".as_slice(),
             root.as_os_str().as_encoded_bytes(),
             selection.scope.as_bytes(),
             selection.depth.as_bytes(),
@@ -484,6 +531,12 @@ impl Review {
         ]);
         let mut evidence = json!({"id": id, "path": path, "line": line, "rule": rule});
         if let Some((path, line)) = downstream {
+            // Group repeated sites without merging their proof obligations.
+            evidence["flow_group"] = json!(stable_id(&[
+                rule.as_bytes(),
+                evidence["path"].as_str().unwrap_or_default().as_bytes(),
+                downstream_path.as_bytes(),
+            ]));
             evidence["candidate"] = json!(true);
             evidence["downstream"] = json!({"path": path, "line": line});
         }
@@ -519,15 +572,28 @@ fn paginate(
     cursor: Option<&str>,
     cursor_key: &str,
     response_bytes: usize,
+    finalizer: bool,
 ) -> Result<Value, String> {
+    let issue_receipt = !finalizer
+        && report["truncated"] == false
+        && report["fingerprint"].is_string()
+        && (report["complete"] == true || report.get("status").is_some());
     let Some(object) = report.as_object_mut() else {
         return Err("invalid review report".into());
     };
-    let keys: Vec<_> = object
+    let mut keys: Vec<_> = object
         .iter()
         .filter(|(_, value)| value.is_array())
         .map(|(key, _)| key.clone())
         .collect();
+    if finalizer {
+        keys.sort_by_key(|key| match key.as_str() {
+            "gaps" => 0,
+            "hypothesis_findings" => 1,
+            "priority_groups" => 2,
+            _ => 3,
+        });
+    }
     let mut rows = Vec::new();
     for key in &keys {
         if let Some(Value::Array(values)) = object.insert(key.clone(), json!([])) {
@@ -548,7 +614,7 @@ fn paginate(
                 .ok_or("invalid review cursor offset")?
         }
     };
-    let limit = response_bytes.saturating_sub(128);
+    let limit = response_bytes.saturating_sub(128 + if issue_receipt { 64 } else { 0 });
     report["next_cursor"] = Value::Null;
     let base_bytes = payload_bytes(&report);
     let cursor_bytes = |end: usize| {
@@ -566,11 +632,17 @@ fn paginate(
             .enumerate()
             .any(|(index, bytes)| base_bytes + bytes + cursor_bytes(index + 1) > limit)
     {
-        return Ok(json!({
-            "status": "INCOMPLETE", "complete": false, "truncated": true,
+        let preserve_findings = finalizer && report["status"] == "FINDINGS";
+        let mut failure = json!({
+            "status": if preserve_findings { "FINDINGS" } else { "INCOMPLETE" },
+            "complete": false, "truncated": true,
             "fingerprint": report["fingerprint"], "gaps": [{"reason": "response_budget_exceeded"}],
             "next_cursor": null
-        }));
+        });
+        if preserve_findings {
+            failure["finding_count"] = report["finding_count"].clone();
+        }
+        return Ok(failure);
     }
     let mut end = start;
     let mut bytes = base_bytes;
@@ -586,6 +658,16 @@ fn paginate(
     }
     if end < rows.len() {
         report["next_cursor"] = json!(format!("{cursor_key}:{end}"));
+        if finalizer {
+            report["complete"] = json!(false);
+            if report["status"] == "CLEAN" {
+                report["status"] = json!("INCOMPLETE");
+            }
+        }
+    }
+    if issue_receipt {
+        report["page_receipt"] =
+            json!(finalize::receipt(cursor_key, start, end, end == rows.len()));
     }
     Ok(report)
 }
@@ -596,6 +678,9 @@ pub fn call(
     args: &Value,
     response_bytes: usize,
 ) -> Result<Value, String> {
+    if session::NAMES.contains(&name) {
+        return session::call(cache, name, args, response_bytes);
+    }
     let selection = Selection::parse(name, args)?;
     let root = cache.directory(args)?;
     let review = Review::scan(cache, &root, &selection)?;
@@ -611,34 +696,60 @@ pub fn call(
     if cursor.is_some() && review.fingerprint.is_none() {
         return Err("review cursor cannot be verified against current scan".into());
     }
-    let mut coverage_input = String::new();
-    let report = if name == "review_coverage" {
-        let input: BTreeMap<_, _> = coverage::ARGUMENTS
-            .iter()
-            .filter_map(|&key| args.get(key).map(|value| (key, value)))
-            .collect();
-        coverage_input = json!(input).to_string();
-        review.coverage(args, &selection)?
-    } else {
-        let mut output = json!({
-            "scope": selection.scope, "depth": selection.depth, "fingerprint": review.fingerprint,
-            "complete": review.gaps.is_empty() && !review.truncated,
-            "truncated": review.truncated, "gaps": review.gaps,
-        });
-        match name {
-            "review_inventory" => output["files"] = json!(review.files),
-            "review_risk_patterns" => output["evidence"] = json!(review.evidence),
-            "review_scenarios" => {
-                output["scenarios"] = json!(review.scenarios.into_values().collect::<Vec<_>>())
-            }
-            _ => return Err("unknown review tool".into()),
+    let coverage_input = matches!(name, "review_coverage" | "review_finalize")
+        .then(|| review_input(args, coverage::ARGUMENTS));
+    let report = match name {
+        "review_coverage" => review.coverage(args, &selection)?,
+        "review_finalize" => {
+            review.finalize(args, &selection, coverage_input.as_deref().unwrap_or(""))?
         }
-        output
+        _ => {
+            let mut output = json!({
+                "scope": selection.scope, "depth": selection.depth, "fingerprint": review.fingerprint,
+                "complete": review.gaps.is_empty() && !review.truncated,
+                "truncated": review.truncated, "gaps": review.gaps,
+            });
+            match name {
+                "review_inventory" => output["files"] = json!(review.files),
+                "review_risk_patterns" => output["evidence"] = json!(review.evidence),
+                "review_scenarios" => {
+                    output["scenarios"] = json!(review.scenarios.into_values().collect::<Vec<_>>())
+                }
+                _ => return Err("unknown review tool".into()),
+            }
+            output
+        }
     };
-    let cursor_key = stable_id(&[
-        name.as_bytes(),
-        report["fingerprint"].as_str().unwrap_or("").as_bytes(),
-        coverage_input.as_bytes(),
-    ]);
-    paginate(report, cursor, &cursor_key, response_bytes)
+    let input = if name == "review_finalize" {
+        review_input(
+            args,
+            &coverage::ARGUMENTS
+                .iter()
+                .chain(finalize::REQUIRED)
+                .copied()
+                .collect::<Vec<_>>(),
+        )
+    } else {
+        coverage_input.unwrap_or_default()
+    };
+    let cursor_key = page_key(name, report["fingerprint"].as_str().unwrap_or(""), &input);
+    paginate(
+        report,
+        cursor,
+        &cursor_key,
+        response_bytes,
+        name == "review_finalize",
+    )
+}
+
+fn review_input(args: &Value, keys: &[&str]) -> String {
+    let input: BTreeMap<_, _> = keys
+        .iter()
+        .filter_map(|&key| args.get(key).map(|value| (key, value)))
+        .collect();
+    json!(input).to_string()
+}
+
+fn page_key(name: &str, fingerprint: &str, input: &str) -> String {
+    stable_id(&[name.as_bytes(), fingerprint.as_bytes(), input.as_bytes()])
 }

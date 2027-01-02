@@ -144,7 +144,8 @@ fn normalized_detail(value: &str, identifiers: &BTreeSet<&str>) -> Option<String
         .filter(|token| {
             let lower = token.to_ascii_lowercase();
             !identifiers.contains(lower.as_str())
-                && !(token.len() >= 32 && token.bytes().all(|byte| byte.is_ascii_hexdigit()))
+                && !((token.len() == 16 || token.len() >= 32)
+                    && token.bytes().all(|byte| byte.is_ascii_hexdigit()))
         })
         .collect();
     if tokens.len() < 2 {
@@ -227,7 +228,58 @@ fn evidence_key(
         })
 }
 
+pub(super) struct HypothesisProof<'a> {
+    pub(super) path: &'a str,
+    pub(super) line: usize,
+    pub(super) disposition: &'static str,
+    pub(super) variants_complete: bool,
+    pub(super) key: [String; 4],
+}
+
 impl Review {
+    fn evidence_identifiers(&self) -> BTreeSet<&str> {
+        self.scenarios
+            .iter()
+            .flat_map(|(id, scenario)| [Some(id.as_str()), scenario["evidence_id"].as_str()])
+            .flatten()
+            .collect()
+    }
+
+    fn path_words(&self) -> BTreeSet<String> {
+        self.line_counts
+            .keys()
+            .flat_map(|path| path.split(|c: char| !c.is_alphanumeric() && c != '_'))
+            .filter(|word| !word.is_empty())
+            .map(str::to_lowercase)
+            .collect()
+    }
+
+    pub(super) fn hypothesis_proof<'a>(
+        &self,
+        id: &str,
+        value: &'a Value,
+    ) -> Option<HypothesisProof<'a>> {
+        let evidence = Evidence::parse(value)?;
+        if !self.location_is_current(&evidence.source)
+            || evidence.corroboration.as_ref().is_some_and(|location| {
+                *location == evidence.source || !self.location_is_current(location)
+            })
+        {
+            return None;
+        }
+        let mut identifiers = self.evidence_identifiers();
+        if !identifiers.insert(id) {
+            return None;
+        }
+        Some(HypothesisProof {
+            path: evidence.source.path,
+            line: evidence.source.line,
+            disposition: evidence.disposition.label(),
+            variants_complete: evidence.variants_complete,
+            key: evidence_key(&evidence, &identifiers, &self.path_words())?,
+        })
+    }
+
     fn location_is_current(&self, location: &Location<'_>) -> bool {
         location.line > 0
             && self
@@ -298,20 +350,8 @@ impl Review {
             gaps.push(json!({"reason": "manifest_pins_required"}));
         }
         let inventory_incomplete = !gaps.is_empty() || self.truncated || !selection.complete;
-        let identifiers: BTreeSet<_> = self
-            .scenarios
-            .iter()
-            .flat_map(|(id, scenario)| [Some(id.as_str()), scenario["evidence_id"].as_str()])
-            .flatten()
-            .collect();
-
-        let path_words: BTreeSet<_> = self
-            .line_counts
-            .keys()
-            .flat_map(|path| path.split(|c: char| !c.is_alphanumeric() && c != '_'))
-            .filter(|word| !word.is_empty())
-            .map(str::to_lowercase)
-            .collect();
+        let identifiers = self.evidence_identifiers();
+        let path_words = self.path_words();
 
         let mut submissions = BTreeMap::new();
         let mut duplicates = BTreeSet::new();

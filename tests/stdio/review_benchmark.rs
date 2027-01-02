@@ -3,6 +3,87 @@ use super::{Client, payload};
 use serde_json::{Value, json};
 
 #[test]
+fn replay_late_rollback_finding_after_incomplete_inventory() {
+    // Anonymized replay: the first report counted 71 paths and missed the
+    // producer/consumer pair. No production source or transcript is required.
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    std::fs::create_dir(dir.join(".git")).unwrap();
+    let mut paths = Vec::new();
+    for index in 0..71 {
+        let path = format!("Resource{index}.txt");
+        std::fs::write(dir.join(&path), "fixture").unwrap();
+        paths.push(path);
+    }
+    let cleanup = r#"class Transaction {
+        boolean cleanup() {
+            try { if (store.releaseAttempt(id, token, true)) { return true; } }
+            catch (RuntimeException lostAck) {}
+            return store.isActiveAttemptAbsent(id);
+        }
+    }"#;
+    let recovery = r#"class Store {
+        boolean reconcile(Document guard) {
+            return guard == null || (Boolean.TRUE.equals(guard.getBoolean("confirmed"))
+                && releaseAttempt(id, token, false));
+        }
+    }"#;
+    for (name, source) in [("Transaction.java", cleanup), ("Store.java", recovery)] {
+        std::fs::write(dir.join(name), source).unwrap();
+        paths.push(name.to_owned());
+    }
+    let args = json!({"directory":dir,"scope":"branch","depth":"exhaustive",
+        "manifest":{"complete":true,"file_count":73,"paths":paths,"removed_paths":[],
+        "base":"a".repeat(40),"head":"b".repeat(40)}});
+    let mut client = Client::new(dir);
+    let (before, rows, _) = collect_pages(&mut client, "review_risk_patterns", &args, "evidence");
+    let risk = rows
+        .iter()
+        .find(|row| row["rule"] == "unconfirmed-rollback-cleanup")
+        .unwrap();
+    assert_eq!(risk["path"], "Transaction.java");
+    assert_eq!(risk["downstream"]["path"], "Store.java");
+    assert!(risk["flow_group"].is_string());
+    let mut start = args.clone();
+    start["verified_file_count"] = json!(73);
+    start["review_mode"] = json!("independent");
+    start["provenance"] = json!("blind_full");
+    let session = payload(&client.call("review_start", start));
+    let packet = payload(&client.call(
+        "review_next",
+        json!({
+            "directory":dir, "session_id": session["session_id"]
+        }),
+    ));
+    assert_eq!(packet["items"][0]["scenario"]["evidence_id"], risk["id"]);
+    assert_eq!(
+        packet["items"][0]["template"]["evidence"]["corroboration"],
+        risk["downstream"]
+    );
+    let (_, probes, _) = collect_pages(&mut client, "review_scenarios", &args, "scenarios");
+    assert!(
+        probes
+            .iter()
+            .filter(|row| row["evidence_id"] == risk["id"])
+            .count()
+            >= 2
+    );
+
+    let corrected = recovery.replace(
+        "Boolean.TRUE.equals(guard.getBoolean(\"confirmed\"))",
+        "canSafelyRecover(guard)",
+    );
+    std::fs::write(dir.join("Store.java"), corrected).unwrap();
+    let (after, rows, _) = collect_pages(&mut client, "review_risk_patterns", &args, "evidence");
+    assert_ne!(before, after);
+    assert!(
+        !rows
+            .iter()
+            .any(|row| row["rule"] == "unconfirmed-rollback-cleanup")
+    );
+}
+
+#[test]
 fn replay_review_sessions() {
     let fixture: Value = serde_json::from_str(include_str!("review_sessions.json")).unwrap();
     let cases = fixture["cases"].as_array().unwrap();

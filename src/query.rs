@@ -225,7 +225,7 @@ pub fn call(
             "version": env!("CARGO_PKG_VERSION"),
             "revision": option_env!("SEARCH_MCP_REVISION"),
             "skillsFingerprint": env!("SEARCH_MCP_SKILLS_FINGERPRINT"),
-            "capabilitiesVersion": 3
+            "capabilitiesVersion": 6
         });
         return Ok(status);
     }

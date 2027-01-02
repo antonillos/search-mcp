@@ -1,5 +1,8 @@
 //! Deterministic, evidence-backed prompts for manual review of Java changes.
 
+mod flows;
+pub(crate) use flows::compare as compare_flows;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RiskMatch {
     pub rule: &'static str,
@@ -8,6 +11,15 @@ pub(crate) struct RiskMatch {
 
 // Keep line numbers stable while hiding comments and literals from the matcher.
 pub(crate) fn code_lines(source: &str) -> Vec<String> {
+    java_lines(source, false)
+}
+
+// Keep simple BSON keys opaque to the parser but distinct for local comparisons.
+fn code_lines_with_fields(source: &str) -> Vec<String> {
+    java_lines(source, true)
+}
+
+fn java_lines(source: &str, field_keys: bool) -> Vec<String> {
     #[derive(Clone, Copy, PartialEq)]
     enum State {
         Code,
@@ -48,6 +60,22 @@ pub(crate) fn code_lines(source: &str) -> Vec<String> {
                 state = State::TextBlock;
             }
             State::Code if c == '"' => {
+                if field_keys {
+                    let literal: String = chars
+                        .clone()
+                        .take(129)
+                        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                        .collect();
+                    if !literal.is_empty() && chars.clone().nth(literal.len()) == Some('"') {
+                        for _ in 0..=literal.len() {
+                            chars.next();
+                        }
+                        line.push('_');
+                        line.push_str(&literal);
+                        line.push('_');
+                        continue;
+                    }
+                }
                 line.push(' ');
                 state = State::String;
                 escaped = false;
@@ -276,9 +304,55 @@ pub(crate) fn scenarios(rule: &str, depth: &str) -> Vec<&'static str> {
             "Select only pending records with a wrongly typed transformer field",
             "Compare missing, null, wrong-type, and valid fields across selection and transformation",
         ],
+        "lossy-stored-key-first-wins" => &[
+            "Keep the reference valid at version 2. Compare stored versions 2 and 2.5 in both result orders; inspect which row is returned and whether the returned version is revalidated.",
+            "Repeat with an overflowing stored version that aliases 2 and with the malformed row as the only result.",
+        ],
+        "strict-reference-lossy-stored-key" => &[
+            "Keep the stored row valid at version 2. Trace fractional, overflowing and wrong-type reference versions through exact parsing, rejection and lookup.",
+            "Keep the reference valid at version 2 and corrupt only the stored row. Verify validation of the reference does not substitute for validation of the fetched row.",
+        ],
+        "orphan-key-narrowing" => &[
+            "Compare a valid history reference at 2 with candidate 2.5, then reverse which side is malformed. Verify each candidate is classified using its exact key.",
+            "Compare missing and explicit null versions, overflow, and an exact version stored using different BSON number representations.",
+        ],
+        "unconfirmed-rollback-cleanup" => &[
+            "Inject a cleanup write failure after a known rollback that leaves the unconfirmed guard present. Trace reconciliation and the next claim.",
+            "Contrast a lost acknowledgement after a successful cleanup and an unknown transaction outcome. Verify recovery preserves outcome and ownership guarantees.",
+        ],
+        "global-scan-per-batch" => &[
+            "Measure global query invocations across two or more candidate batches and identify what bounds each query.",
+            "Compare one shared scan, indexed lookup, bounded lookup, and repeated scans with a growing reference collection.",
+        ],
+        "typed-bson-before-validation" => &[
+            "Set this field on a store-loaded BSON document to the wrong type and trace whether the typed getter throws before the anomaly path.",
+            "Compare missing, explicit null, valid and malformed BSON values; contrast the stored document with any internally constructed document.",
+        ],
+        "null-version-missing-cas" => &[
+            "Use otherwise identical BSON documents with a missing version and an explicit BSON null. Compare evaluation tokens, CAS predicates, and write outcomes.",
+            "Compare a valid numeric version and a malformed value; verify a concurrent version change cannot pass the CAS.",
+        ],
+        "preparation-before-transaction" => &[
+            "Trace the preparation supplier and the returned callback separately. Verify where reservation executes relative to transaction entry.",
+            "Exercise a preparation failure, an aborted transaction, and a retry. Check reservation, commit and cleanup effects independently.",
+        ],
         _ => return Vec::new(),
     };
-    if depth == "exhaustive" || matches!(rule, "numeric-key-alias" | "transaction-reservation") {
+    if depth == "exhaustive"
+        || matches!(
+            rule,
+            "numeric-key-alias"
+                | "transaction-reservation"
+                | "lossy-stored-key-first-wins"
+                | "strict-reference-lossy-stored-key"
+                | "orphan-key-narrowing"
+                | "unconfirmed-rollback-cleanup"
+                | "global-scan-per-batch"
+                | "typed-bson-before-validation"
+                | "null-version-missing-cas"
+                | "preparation-before-transaction"
+        )
+    {
         cases.to_vec()
     } else {
         cases[..1].to_vec()

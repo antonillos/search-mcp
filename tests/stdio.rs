@@ -425,7 +425,7 @@ fn multiplexes_ids_and_single_flights_one_checkout() {
         env!("SEARCH_MCP_SKILLS_FINGERPRINT")
     );
     assert_eq!(identity["skillsFingerprint"].as_str().unwrap().len(), 64);
-    assert_eq!(identity["capabilitiesVersion"], 3);
+    assert_eq!(identity["capabilitiesVersion"], 6);
     assert_eq!(status["index_builds"], 2);
     assert_eq!(status["active_indexes"], 2);
 }
@@ -467,7 +467,32 @@ fn enforces_response_and_index_admission_budgets() {
         &["--max-response-bytes", "1024", "--max-indexes", "1"],
     );
     let list = client.request(json!({"jsonrpc":"2.0","id":100,"method":"tools/list"}));
-    assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 10);
+    let tools: Vec<_> = list["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|tool| tool["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        tools,
+        [
+            "search_text",
+            "find_files",
+            "grep",
+            "multi_grep",
+            "search_symbols",
+            "search_status",
+            "review_inventory",
+            "review_risk_patterns",
+            "review_scenarios",
+            "review_coverage",
+            "review_finalize",
+            "review_start",
+            "review_next",
+            "review_record",
+            "review_finish",
+        ]
+    );
     client.send(call_request(
         1,
         "grep",
